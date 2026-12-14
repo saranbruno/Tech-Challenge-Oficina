@@ -4,6 +4,21 @@ Back-end do Sistema Integrado de Atendimento e Execucao de Servicos para uma ofi
 
 Autor: Bruno da Silva Saran.
 
+## Fase 3
+
+A Fase 3 eleva a aplicacao a operacao corporativa na AWS: API Gateway, Function Serverless de autenticacao por CPF ou CNPJ, banco PostgreSQL gerenciado no Amazon RDS, cluster Amazon EKS com escalabilidade de pods e de nos, Terraform, notificacoes por Amazon SES e Amazon SNS e observabilidade no New Relic. O trabalho segue um roadmap de 14 dias, iniciado em 2026-12-14, e a [matriz de requisitos da Fase 3](docs/requirements-phase-3.md) relaciona cada exigencia do enunciado com repositorio, implementacao, evidencia e dias responsaveis.
+
+O projeto passa a ser organizado em quatro repositorios, cada um com CI/CD e deploy automatico: `staging` publica em homologacao e `main` publica em producao, ambas protegidas e alteradas somente por Pull Request.
+
+| Repositorio | Responsabilidade |
+| --- | --- |
+| `saranbruno/Tech-Challenge-Oficina` (este) | Aplicacao principal executando em Kubernetes |
+| `saranbruno/tech-challenge-oficina-lambda-auth` | Function Serverless de autenticacao |
+| `saranbruno/tech-challenge-oficina-infra-k8s` | Infraestrutura Kubernetes (Terraform) |
+| `saranbruno/tech-challenge-oficina-infra-db` | Infraestrutura do banco de dados gerenciado (Terraform) |
+
+Os links dos repositorios novos, dos deploys ativos e das documentacoes arquiteturais sao adicionados conforme cada etapa e publicada. Os artefatos das Fases 1 e 2 permanecem preservados.
+
 ## Fase 2
 
 A evolucao da Fase 2 ocorre na branch `fase-2` em um roadmap de 30 dias, preservando os comportamentos validos da Fase 1. A [matriz de requisitos](docs/requirements-phase-2.md) relaciona cada requisito consolidado com criterio verificavel, implementacao, teste, evidencia e dias responsaveis. O acompanhamento operacional permanece em `docs/project-progress.md`.
@@ -13,7 +28,7 @@ O Dia 1 registrou a baseline reproduzivel. A matriz em `docs/requirements-phase-
 ## Tecnologias
 
 - PHP 8.5.8
-- Laravel Framework 13.34.0
+- Laravel Framework 13.46.0
 - Composer 2.10.2
 - PostgreSQL 18.4
 - Docker e Docker Compose
