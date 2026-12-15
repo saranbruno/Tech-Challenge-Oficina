@@ -1,0 +1,124 @@
+# Matriz de requisitos da Fase 3
+
+## Finalidade e fontes
+
+Esta matriz transforma o enunciado da Fase 3 em critérios verificáveis e relaciona cada requisito com o repositório responsável, a implementação prevista, a evidência exigida e os dias do roadmap.
+
+Fontes:
+
+- enunciado oficial `13SOAT - Fase 3 - Tech Challenge.pdf`, fornecido pelo usuário e lido integralmente em 2026-12-14: cinco páginas, SHA-256 `6604c5a705315f647ebf8b199df8bd2892c371265d4a4fa25082ab2122b181c4`. O binário permanece fora do repositório;
+- decisões aprovadas pelo usuário em 2026-12-14 e registradas no roteiro operacional local `docs/project-progress.md`, ignorado pelo Git;
+- baseline executável da Fase 2 integrada à `main` no commit `d24b44c`.
+
+## Repositórios
+
+| Sigla | Repositório | Responsabilidade |
+| --- | --- | --- |
+| APP | `saranbruno/Tech-Challenge-Oficina` | Aplicação principal executando em Kubernetes |
+| LAMBDA | `saranbruno/tech-challenge-oficina-lambda-auth` | Function Serverless de autenticação |
+| K8S | `saranbruno/tech-challenge-oficina-infra-k8s` | Infraestrutura Kubernetes, rede, API Gateway e observabilidade como código |
+| DB | `saranbruno/tech-challenge-oficina-infra-db` | Infraestrutura do banco de dados gerenciado |
+
+Nos quatro repositórios, `main` publica em produção e `staging` publica em homologação.
+
+## Estados da matriz
+
+- `Baseline presente`: o comportamento existe desde as Fases 1 ou 2 e será revisto no dia indicado.
+- `Parcial`: parte do requisito existe e a complementação está planejada.
+- `Pendente`: o requisito será implementado nos dias indicados.
+- `Concluído`: implementação, teste, documentação e evidência foram validados.
+
+## Baseline do Dia 1
+
+Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker Compose:
+
+- 84 testes de Domínio e 152 asserções aprovados, com 100% das 211 linhas críticas cobertas;
+- 192 testes de integração e 693 asserções aprovados em PostgreSQL, com 100% das 221 linhas monitoradas; o teste opt-in do Mailpit foi executado separadamente e aprovado;
+- Pint aprovado em 255 arquivos; lint OpenAPI válido; `composer validate --strict` válido;
+- `composer audit` sem advisories, após a atualização mínima do `composer.lock` registrada em `docs/vulnerability-report.md`;
+- 46 rotas Laravel, sendo 40 de API (36 administrativas, 3 do cliente e 1 webhook); 13 migrations; 17 tabelas no schema `public`;
+- `customers` sem coluna de status; `service_orders` com um timestamp por status;
+- workflows existentes: `ci.yml`, `cd-kind.yml` e `publish-image.yml`; overlays Kubernetes `local` e `ci`.
+
+## Autenticação e API Gateway
+
+| ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| F3-AUTH-01 | API Gateway controla e roteia o tráfego da aplicação e da Function. | K8S | Inexistente; acesso direto ao Service no Kind. | HTTP API por ambiente, VPC Link, NLB interno, throttling e access logs JSON. | Rotas e authorizer conferidos na AWS; chamadas pela URL pública do Gateway. | 8, 10 | Pendente |
+| F3-AUTH-02 | Rotas sensíveis protegidas com autenticação via CPF. | APP, K8S | Rotas do cliente usam documento e token de acompanhamento. | JWT Authorizer em `/api/client/*` e revalidação na aplicação; cliente só acessa as próprias OS. | 401 sem token no Gateway e na aplicação; 404 para OS de terceiros; sucesso com token válido. | 6, 8, 10 | Pendente |
+| F3-AUTH-03 | A Function valida o CPF do cliente. | LAMBDA | Inexistente. | Validação de dígitos verificadores de CPF e também de CNPJ, por decisão do usuário. | Testes unitários de válidos, inválidos e formatos. | 7 | Pendente |
+| F3-AUTH-04 | A Function consulta a existência e o status do cliente na base de dados. | LAMBDA, APP, DB | `customers` sem status. | Coluna `customers.status` (`active`/`inactive`); consulta somente leitura com role dedicada. | Teste de integração em PostgreSQL; cliente inativo e inexistente recebem a mesma resposta genérica. | 4, 5, 7, 10 | Pendente |
+| F3-AUTH-05 | A Function gera e devolve um JWT válido para as APIs protegidas. | LAMBDA, APP | JWT existe apenas para administradores. | JWT RS256 com `iss`, `aud`, `sub`, `exp`, `jti` e `kid`; JWKS público. | Token aceito pelo Gateway e pela aplicação; token adulterado, expirado ou de outro ambiente rejeitado. | 6, 7, 10 | Pendente |
+
+## Repositórios e CI/CD
+
+| ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| F3-REPO-01 | Quatro repositórios separados: Lambda, Infraestrutura Kubernetes, Infraestrutura do banco gerenciado e aplicação. | Todos | Somente o repositório da aplicação existe. | Criação dos três repositórios públicos novos com `main` e `staging`. | URLs públicas dos quatro repositórios. | 1 | Pendente |
+| F3-REPO-02 | Cada repositório tem CI/CD funcional com deploy automático para a nuvem. | Todos | CI e CD em Kind temporário somente na aplicação. | Workflows com OIDC para AWS: PR valida; `staging` e `main` publicam. | Execuções verdes no GitHub Actions dos quatro repositórios. | 2, 3, 4, 9, 10 | Pendente |
+| F3-REPO-03 | `main` protegida, sem commits diretos. | Todos | Proteção da `main` da aplicação configurada na Fase 2. | Proteção de `main` e `staging` sem push direto, force push ou deleção. | Configuração consultada pela API do GitHub e push direto rejeitado. | 1, 9, 14 | Pendente |
+| F3-REPO-04 | Pull Request obrigatório para merge. | Todos | PR obrigatório na `main` da aplicação. | PR obrigatório em `main` e `staging`, com status checks quando os pipelines existirem. | Configuração consultada pela API do GitHub e PRs mesclados. | 1, 9, 14 | Pendente |
+| F3-REPO-05 | Deploy automático das branches de homologação e produção. | Todos | Inexistente. | `staging` para homologação e `main` para produção. | Execuções de deploy disparadas por merge nas duas branches. | 3, 4, 9, 10, 14 | Pendente |
+
+## Infraestrutura obrigatória
+
+| ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| F3-INF-01 | API Gateway para controle e roteamento. | K8S | Inexistente. | AWS API Gateway HTTP API. | Ver F3-AUTH-01. | 8 | Pendente |
+| F3-INF-02 | Function Serverless para autenticação. | LAMBDA | Inexistente. | AWS Lambda Node.js 22 por ambiente, em subnets privadas. | Função publicada pelo pipeline e invocada pelo Gateway. | 7, 10 | Pendente |
+| F3-INF-03 | Banco de dados gerenciado. | DB | PostgreSQL em StatefulSet no Kind. | Amazon RDS for PostgreSQL privado e criptografado, com schemas por ambiente. | Instância ativa, sem acesso público, conectada pela aplicação e pela Function. | 4 | Pendente |
+| F3-INF-04 | Cluster Kubernetes com escalabilidade. | K8S, APP | HPA por CPU e memória no Kind. | Amazon EKS com node group, Cluster Autoscaler e HPA por CPU e memória. | Escala de pods e de nós observada sob carga. | 3, 9, 13 | Parcial |
+| F3-INF-05 | Terraform para provisionamento. | K8S, DB, LAMBDA | Terraform do Kind e do PostgreSQL no Kubernetes. | Terraform com state remoto em S3 e execução pelos pipelines. | `plan` e `apply` nos pipelines; state remoto com lock. | 2, 3, 4, 8, 10, 12, 13 | Parcial |
+| F3-INF-06 | Solução serverless para notificações, conforme o desafio. | APP, K8S | Mailpit local, SMTP e Twilio configuráveis. | Adapters Amazon SES e Amazon SNS com IRSA; Mailpit e fake local preservados. | E-mail e SMS reais em homologação para destinatários verificados; regras de canal testadas. | 11 | Pendente |
+
+## Monitoramento e observabilidade
+
+| ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| F3-OBS-01 | Integração com Datadog ou New Relic. | APP, K8S, LAMBDA | Inexistente. | New Relic: agente PHP, `nri-bundle` e Metric Streams e logs via Firehose. | Entidades da aplicação, cluster, Lambda e Gateway visíveis no New Relic. | 12 | Pendente |
+| F3-OBS-02 | Monitorar a latência das APIs. | APP, K8S | Inexistente. | APM e access logs do Gateway. | Latência p50, p95 e p99 no dashboard. | 12, 13 | Pendente |
+| F3-OBS-03 | Monitorar o consumo de CPU e memória do Kubernetes. | K8S | Métricas apenas pelo Metrics Server. | `nri-bundle` com infraestrutura e kube-state-metrics. | CPU e memória de nós e pods no dashboard. | 12, 13 | Pendente |
+| F3-OBS-04 | Monitorar healthchecks e uptime. | APP, K8S | `/up` e `/readyz` existentes. | Monitores Synthetics por ambiente. | Histórico de uptime e alerta de healthcheck. | 13 | Parcial |
+| F3-OBS-05 | Alertas para falhas no processamento de ordens de serviço. | APP, K8S | Inexistente. | Evento `ServiceOrderProcessingFailed` e condição NRQL com destino de e-mail. | Alerta aberto por falha controlada e encerrado depois. | 12, 13 | Pendente |
+| F3-OBS-06 | Logs estruturados em JSON com correlação entre requisições. | APP, LAMBDA, K8S | Logs de texto do Laravel. | Logs JSON com `correlation_id`, `trace.id` e `span.id`; propagação do `requestId` do Gateway. | Busca por `correlation_id` retornando Gateway, aplicação e trace da mesma requisição. | 12 | Pendente |
+| F3-OBS-07 | Dashboard com o volume diário de ordens de serviço. | APP, K8S | Inexistente. | Evento `ServiceOrderOpened` e painel NRQL. | Painel com dados reais. | 12, 13 | Pendente |
+| F3-OBS-08 | Dashboard com o tempo médio de execução por status (Diagnóstico, Execução e Finalização). | APP, K8S | Endpoint administrativo de tempo médio existente. | Evento `ServiceOrderStatusChanged` com a duração no status anterior e painel NRQL. | Painel com dados reais. | 12, 13 | Parcial |
+| F3-OBS-09 | Dashboard com erros e falhas nas integrações. | APP, K8S, LAMBDA | Falhas de notificação registradas em log de texto. | Evento `IntegrationFailure`, métricas de SES, SNS, Lambda e Gateway. | Painel com falha controlada registrada. | 11, 12, 13 | Parcial |
+| F3-OBS-10 | Logs e traces em execução demonstráveis. | APP, LAMBDA | Inexistente. | APM com distributed tracing e logs vinculados ao trace. | Trace distribuído aberto no New Relic com os logs correlacionados. | 12 | Pendente |
+
+## Banco de dados
+
+| ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| F3-DB-01 | Justificativa formal da escolha do banco. | APP | Justificativa informal nas fases anteriores. | RFC do banco gerenciado e `docs/fase-3/database.md`. | Documento revisado. | 4, 5 | Pendente |
+| F3-DB-02 | Ajustes no modelo relacional que garantam consistência e performance. | APP | 13 migrations com FKs e check constraints. | `customers.status`, índices compostos e revisão de constraints. | Migrations testadas; `EXPLAIN ANALYZE` antes e depois. | 5 | Pendente |
+| F3-DB-03 | Diagramas ER com explicação dos relacionamentos. | APP | Diagramas DDD sem ER completo. | Diagrama ER em Mermaid e descrição de cada relacionamento. | Documento revisado e coerente com as migrations. | 5 | Pendente |
+
+## Documentação da arquitetura
+
+| ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| F3-DOC-01 | Diagrama de Componentes com visão de nuvem, APIs, banco e monitoramento. | APP | Diagrama da Fase 2 com Kind. | `docs/fase-3/architecture.md` só com componentes implementados. | Diagrama revisado contra a infraestrutura ativa. | 14 | Pendente |
+| F3-DOC-02 | Diagrama de Sequência dos fluxos de autenticação e de abertura de OS. | APP | Inexistente. | `docs/fase-3/sequence-diagrams.md`. | Diagramas coerentes com o fluxo validado ponta a ponta. | 10, 14 | Pendente |
+| F3-DOC-03 | RFCs para decisões técnicas relevantes, incluindo nuvem, banco e estratégia de autenticação. | APP | Inexistente. | `docs/fase-3/rfcs/` com nuvem, infraestrutura compartilhada e custo, rede, banco e autenticação. | RFCs publicadas. | 2, 3, 4, 7 | Pendente |
+| F3-DOC-04 | ADRs para decisões arquiteturais permanentes, incluindo padrão de comunicação e uso de HPA. | APP | Inexistente. | `docs/fase-3/adrs/` com HPA e Cluster Autoscaler e padrão de comunicação. | ADRs publicadas. | 3, 8 | Pendente |
+
+## Entregáveis
+
+| ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| F3-ENT-01 | Cada repositório tem código, CI/CD e `README.md` claro. | Todos | README completo apenas na aplicação. | READMEs incrementais e revisão final. | Os quatro READMEs revisados. | 1 a 14 | Parcial |
+| F3-ENT-02 | Dockerfiles quando aplicável. | APP, LAMBDA | Dockerfile da aplicação existente. | Dockerfile da aplicação com agente New Relic; Dockerfile de testes da Function. | Builds aprovados nos pipelines. | 7, 9, 12 | Parcial |
+| F3-ENT-03 | Links para os deploys ativos. | Todos | Inexistente. | URLs dos Gateways de homologação e produção nos READMEs. | Links respondendo durante a avaliação. | 9, 10, 14 | Pendente |
+| F3-ENT-04 | Cada README tem propósito, tecnologias, passos de execução e deploy, diagrama da arquitetura daquele repositório e link do Swagger/Postman. | Todos | README da aplicação com Swagger. | Seções padronizadas, diagrama por repositório e coleção Postman. | Os quatro READMEs revisados. | 10, 14 | Parcial |
+| F3-ENT-05 | Vídeo no YouTube ou Vimeo, público ou não listado, com até 15 minutos, demonstrando autenticação com CPF, pipeline, deploy automatizado, APIs protegidas, dashboard ao vivo e logs e traces. | APP | Vídeo da Fase 2 publicado. | `docs/fase-3/video-script.md`, com gravação e publicação pelo usuário. | Link acessível e duração conferida. | 14 | Pendente |
+| F3-ENT-06 | PDF único com links dos quatro repositórios, do vídeo e das documentações. | APP | PDF da Fase 2 publicado. | `docs/fase-3/final-delivery.html` e `.pdf`. | PDF gerado com links acessíveis anonimamente. | 14 | Pendente |
+| F3-ENT-07 | Confirmação de `soat-architecture` adicionado a todos os repositórios. | Todos | Adicionado ao repositório da aplicação na Fase 2. | Convite nos três repositórios novos e conferência final. | Colaborador confirmado pela API do GitHub nos quatro repositórios. | 1, 14 | Parcial |
+
+## Preservação das Fases 1 e 2
+
+| ID | Critério | Evidência exigida | Dias | Estado |
+| --- | --- | --- | --- | --- |
+| F3-REG-01 | Comportamentos válidos das Fases 1 e 2 preservados, exceto a substituição autorizada do token de acompanhamento pelo JWT nas rotas do cliente. | Suítes de Domínio e de integração aprovadas em PostgreSQL ao fim de cada dia. | 1 a 14 | Baseline presente |
+| F3-REG-02 | Cobertura real mínima de 80% nos domínios críticos. | Relatórios PHPUnit/PCOV da aplicação e cobertura da Function. | 1 a 14 | Baseline presente |
+| F3-REG-03 | Nenhum segredo versionado e dependências sem advisories conhecidas na entrega. | Verificação de arquivos rastreados, `composer audit`, `npm audit` e scan do ECR. | 1 a 14 | Baseline presente |
