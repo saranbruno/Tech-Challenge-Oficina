@@ -12,12 +12,12 @@ O projeto passa a ser organizado em quatro repositorios, cada um com CI/CD e dep
 
 | Repositorio | Responsabilidade |
 | --- | --- |
-| `saranbruno/Tech-Challenge-Oficina` (este) | Aplicacao principal executando em Kubernetes |
-| `saranbruno/tech-challenge-oficina-lambda-auth` | Function Serverless de autenticacao |
-| `saranbruno/tech-challenge-oficina-infra-k8s` | Infraestrutura Kubernetes (Terraform) |
-| `saranbruno/tech-challenge-oficina-infra-db` | Infraestrutura do banco de dados gerenciado (Terraform) |
+| [`saranbruno/Tech-Challenge-Oficina`](https://github.com/saranbruno/Tech-Challenge-Oficina) (este) | Aplicacao principal executando em Kubernetes |
+| [`saranbruno/tech-challenge-oficina-lambda-auth`](https://github.com/saranbruno/tech-challenge-oficina-lambda-auth) | Function Serverless de autenticacao |
+| [`saranbruno/tech-challenge-oficina-infra-k8s`](https://github.com/saranbruno/tech-challenge-oficina-infra-k8s) | Infraestrutura Kubernetes (Terraform) |
+| [`saranbruno/tech-challenge-oficina-infra-db`](https://github.com/saranbruno/tech-challenge-oficina-infra-db) | Infraestrutura do banco de dados gerenciado (Terraform) |
 
-Os links dos repositorios novos, dos deploys ativos e das documentacoes arquiteturais sao adicionados conforme cada etapa e publicada. Os artefatos das Fases 1 e 2 permanecem preservados.
+Os links dos deploys ativos e das documentacoes arquiteturais sao adicionados conforme cada etapa e publicada. Os artefatos das Fases 1 e 2 permanecem preservados.
 
 ## Fase 2
 

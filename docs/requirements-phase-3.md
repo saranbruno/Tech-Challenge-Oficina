@@ -40,6 +40,13 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 - `customers` sem coluna de status; `service_orders` com um timestamp por status;
 - workflows existentes: `ci.yml`, `cd-kind.yml` e `publish-image.yml`; overlays Kubernetes `local` e `ci`.
 
+## Situação após o Dia 1
+
+- F3-REPO-01 concluído: os três repositórios públicos foram criados em 2026-12-14 com `main` e `staging` publicadas.
+- F3-REPO-03 e F3-REPO-04 parciais: `main` e `staging` dos quatro repositórios estão protegidas com Pull Request obrigatório, aplicação também a administradores, sem force push e sem deleção; um push direto na `main` de `tech-challenge-oficina-lambda-auth` foi rejeitado com `GH006`. Na aplicação, as duas branches exigem o check `Validar aplicacao e infraestrutura`; nos repositórios novos, os checks obrigatórios entram quando cada pipeline existir.
+- F3-ENT-07 parcial: `soat-architecture` tem permissão `write` na aplicação e convites `write` pendentes de aceite nos três repositórios novos.
+- A CI da aplicação passou a fixar o kubectl em v1.35.0: sem versão, o `azure/setup-kubectl` recaía no kubectl v1.15.0 quando a consulta da versão estável falhava, o que quebrou a validação dos manifestos no PR #4.
+
 ## Autenticação e API Gateway
 
 | ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
@@ -54,10 +61,10 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 
 | ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| F3-REPO-01 | Quatro repositórios separados: Lambda, Infraestrutura Kubernetes, Infraestrutura do banco gerenciado e aplicação. | Todos | Somente o repositório da aplicação existe. | Criação dos três repositórios públicos novos com `main` e `staging`. | URLs públicas dos quatro repositórios. | 1 | Pendente |
+| F3-REPO-01 | Quatro repositórios separados: Lambda, Infraestrutura Kubernetes, Infraestrutura do banco gerenciado e aplicação. | Todos | Somente o repositório da aplicação existe. | Criação dos três repositórios públicos novos com `main` e `staging`. | URLs públicas dos quatro repositórios. | 1 | Concluído |
 | F3-REPO-02 | Cada repositório tem CI/CD funcional com deploy automático para a nuvem. | Todos | CI e CD em Kind temporário somente na aplicação. | Workflows com OIDC para AWS: PR valida; `staging` e `main` publicam. | Execuções verdes no GitHub Actions dos quatro repositórios. | 2, 3, 4, 9, 10 | Pendente |
-| F3-REPO-03 | `main` protegida, sem commits diretos. | Todos | Proteção da `main` da aplicação configurada na Fase 2. | Proteção de `main` e `staging` sem push direto, force push ou deleção. | Configuração consultada pela API do GitHub e push direto rejeitado. | 1, 9, 14 | Pendente |
-| F3-REPO-04 | Pull Request obrigatório para merge. | Todos | PR obrigatório na `main` da aplicação. | PR obrigatório em `main` e `staging`, com status checks quando os pipelines existirem. | Configuração consultada pela API do GitHub e PRs mesclados. | 1, 9, 14 | Pendente |
+| F3-REPO-03 | `main` protegida, sem commits diretos. | Todos | Proteção da `main` da aplicação configurada na Fase 2. | Proteção de `main` e `staging` sem push direto, force push ou deleção. | Configuração consultada pela API do GitHub e push direto rejeitado. | 1, 9, 14 | Parcial |
+| F3-REPO-04 | Pull Request obrigatório para merge. | Todos | PR obrigatório na `main` da aplicação. | PR obrigatório em `main` e `staging`, com status checks quando os pipelines existirem. | Configuração consultada pela API do GitHub e PRs mesclados. | 1, 9, 14 | Parcial |
 | F3-REPO-05 | Deploy automático das branches de homologação e produção. | Todos | Inexistente. | `staging` para homologação e `main` para produção. | Execuções de deploy disparadas por merge nas duas branches. | 3, 4, 9, 10, 14 | Pendente |
 
 ## Infraestrutura obrigatória
