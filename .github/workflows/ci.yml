@@ -113,6 +113,8 @@ jobs:
 
       - name: Configurar kubectl
         uses: azure/setup-kubectl@v4
+        with:
+          version: v1.35.0
 
       - name: Instalar kubeconform
         run: |
