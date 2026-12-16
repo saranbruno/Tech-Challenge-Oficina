@@ -8,7 +8,7 @@ Autor: Bruno da Silva Saran.
 
 A Fase 3 eleva a aplicacao a operacao corporativa na AWS: API Gateway, Function Serverless de autenticacao por CPF ou CNPJ, banco PostgreSQL gerenciado no Amazon RDS, cluster Amazon EKS com escalabilidade de pods e de nos, Terraform, notificacoes por Amazon SES e Amazon SNS e observabilidade no New Relic. O trabalho segue um roadmap de 14 dias, iniciado em 2026-12-14, e a [matriz de requisitos da Fase 3](docs/requirements-phase-3.md) relaciona cada exigencia do enunciado com repositorio, implementacao, evidencia e dias responsaveis.
 
-O projeto passa a ser organizado em quatro repositorios, cada um com CI/CD e deploy automatico: `staging` publica em homologacao e `main` publica em producao, ambas protegidas e alteradas somente por Pull Request.
+O projeto passa a ser organizado em quatro repositorios, cada um com CI/CD e deploy automatico: `staging` e a branch de trabalho da fase, recebe os commits diretamente e publica em homologacao; `main` publica em producao, e protegida e recebe alteracoes somente por Pull Request de `staging`. Nenhuma das duas aceita force push ou delecao.
 
 | Repositorio | Responsabilidade |
 | --- | --- |
