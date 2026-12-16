@@ -45,7 +45,7 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 - F3-REPO-01 concluído: os três repositórios públicos foram criados em 2026-12-14 com `main` e `staging` publicadas.
 - F3-REPO-03 e F3-REPO-04 parciais: a `main` dos quatro repositórios está protegida com Pull Request obrigatório, aplicação também a administradores, sem force push e sem deleção; um push direto na `main` de `tech-challenge-oficina-lambda-auth` foi rejeitado com `GH006`. Na aplicação, a `main` exige o check `Validar aplicacao e infraestrutura`; nos repositórios novos, os checks obrigatórios entram quando cada pipeline existir.
 - Por decisão do usuário em 2026-12-16, `staging` é a branch única de trabalho da Fase 3 em cada repositório: recebe commits diretos, sem Pull Request, e mantém bloqueio de force push e de deleção. A promoção para `main` ocorre por Pull Request de `staging`.
-- F3-ENT-07 parcial: `soat-architecture` tem permissão `write` na aplicação e convites `write` pendentes de aceite nos três repositórios novos.
+- F3-ENT-07 concluído: em 2026-12-16, `soat-architecture` aparece com permissão `write` nos quatro repositórios e sem convites pendentes, conforme `collaborators/soat-architecture/permission` e `invitations` da API do GitHub. A conferência é repetida no Dia 14.
 - A CI da aplicação passou a fixar o kubectl em v1.35.0: sem versão, o `azure/setup-kubectl` recaía no kubectl v1.15.0 quando a consulta da versão estável falhava, o que quebrou a validação dos manifestos no PR #4.
 
 ## Autenticação e API Gateway
@@ -121,7 +121,7 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 | F3-ENT-04 | Cada README tem propósito, tecnologias, passos de execução e deploy, diagrama da arquitetura daquele repositório e link do Swagger/Postman. | Todos | README da aplicação com Swagger. | Seções padronizadas, diagrama por repositório e coleção Postman. | Os quatro READMEs revisados. | 10, 14 | Parcial |
 | F3-ENT-05 | Vídeo no YouTube ou Vimeo, público ou não listado, com até 15 minutos, demonstrando autenticação com CPF, pipeline, deploy automatizado, APIs protegidas, dashboard ao vivo e logs e traces. | APP | Vídeo da Fase 2 publicado. | `docs/fase-3/video-script.md`, com gravação e publicação pelo usuário. | Link acessível e duração conferida. | 14 | Pendente |
 | F3-ENT-06 | PDF único com links dos quatro repositórios, do vídeo e das documentações. | APP | PDF da Fase 2 publicado. | `docs/fase-3/final-delivery.html` e `.pdf`. | PDF gerado com links acessíveis anonimamente. | 14 | Pendente |
-| F3-ENT-07 | Confirmação de `soat-architecture` adicionado a todos os repositórios. | Todos | Adicionado ao repositório da aplicação na Fase 2. | Convite nos três repositórios novos e conferência final. | Colaborador confirmado pela API do GitHub nos quatro repositórios. | 1, 14 | Parcial |
+| F3-ENT-07 | Confirmação de `soat-architecture` adicionado a todos os repositórios. | Todos | Adicionado ao repositório da aplicação na Fase 2. | Convite nos três repositórios novos e conferência final. | Colaborador confirmado pela API do GitHub nos quatro repositórios. | 1, 14 | Concluído |
 
 ## Preservação das Fases 1 e 2
 
