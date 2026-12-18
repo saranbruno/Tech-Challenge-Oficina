@@ -32,8 +32,8 @@ O enunciado exige deploy automático das branches de homologação e de produç�
 ### Acesso da CI
 
 - O bootstrap, aplicado uma única vez com o perfil administrativo do usuário, cria o provedor OIDC do GitHub e três roles por repositório de infraestrutura.
-- Role de plan: `ReadOnlyAccess`, leitura do state e escrita somente dos arquivos de lock do próprio prefixo. O trust aceita apenas `repo:<dono>/<repositório>:pull_request`.
-- Roles de apply `homolog` e `production`: `AdministratorAccess`. O trust aceita apenas `repo:<dono>/<repositório>:environment:<ambiente>`, e cada GitHub Environment só aceita deploy da sua branch (`homolog` da `staging`, `production` da `main`).
+- Role de plan: `ReadOnlyAccess`, leitura do state e escrita somente dos arquivos de lock do próprio prefixo. O trust aceita apenas `repo:<dono>@<id do dono>/<repositório>@<id do repositório>:pull_request`, o subject imutável que o GitHub emite nos repositórios novos; os identificadores numéricos impedem que um repositório recriado com o mesmo nome herde o acesso.
+- Roles de apply `homolog` e `production`: `AdministratorAccess`. O trust aceita apenas `repo:<dono>@<id do dono>/<repositório>@<id do repositório>:environment:<ambiente>`, e cada GitHub Environment só aceita deploy da sua branch (`homolog` da `staging`, `production` da `main`).
 - ARNs e nome do bucket ficam em GitHub Secrets, para que o ID da conta não apareça nos logs públicos.
 - As roles da aplicação e da Function serão criadas nos dias de deploy desses repositórios, com permissões restritas ao que cada pipeline publica.
 
@@ -47,7 +47,7 @@ O enunciado exige deploy automático das branches de homologação e de produç�
 
 - Ambiente ligado sob demanda: ativo durante desenvolvimento, gravação e avaliação, e destruído depois pelo workflow manual, na ordem `homolog`, `production` e `shared`.
 - AWS Budget mensal de US$ 50, com alertas em 50%, 80% e 100% do gasto real e em 100% da previsão. O e-mail de alerta é informado em arquivo local não versionado; sem e-mail informado, o budget é criado sem alertas, que passam a existir no próximo `apply` do bootstrap com o e-mail preenchido.
-- A conta está no plano Free, com US$ 100 em créditos. Na estimativa de cerca de US$ 5 por dia com tudo ligado, os créditos cobrem cerca de 20 dias de ambiente ativo, o que reforça o desligamento sob demanda.
+- A conta está no plano Free, com créditos promocionais (US$ 119,98 disponíveis em 2026-12-18, acima dos US$ 100 iniciais). Com nós `c7i-flex.large`, exigidos pelo plano Free, a estimativa com tudo ligado sobe para cerca de US$ 6 por dia, e os créditos cobrem cerca de 20 dias de ambiente ativo, o que reforça o desligamento sob demanda.
 - Recursos de alto custo fixo (NAT Gateway, RDS Multi-AZ e clusters por ambiente) ficam fora do escopo e são registrados como evolução.
 
 ## Alternativas consideradas

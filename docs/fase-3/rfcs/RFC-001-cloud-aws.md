@@ -54,4 +54,5 @@ Exceção encontrada: o Amazon Data Firehose é negado também em `us-east-2`. O
 - O EKS cobra pelo plano de controle por hora; o custo é controlado pelo ambiente sob demanda e pelo AWS Budget (RFC-002).
 - O SES e o SNS começam em sandbox: só destinatários verificados recebem mensagens, o que basta para homologação e demonstração.
 - Há dependência de um único provedor, aceitável para o escopo acadêmico; o Terraform e os contratos internos da aplicação limitam o acoplamento ao código de infraestrutura e aos adapters.
+- O plano Free aceita somente tipos de instância elegíveis ao Free Tier. Em 2026-12-18, o primeiro node group com `t3.medium` falhou em `RunInstances` (`The specified instance type is not eligible for Free Tier`), apesar do `--dry-run` autorizado; os nós passaram a `c7i-flex.large`, que tem a mesma capacidade e custa cerca do dobro por hora.
 - O plano Free limita a conta à região de origem e aos créditos promocionais; ao fim dos créditos ou do prazo, a conta precisa migrar para o plano pago para continuar ativa.

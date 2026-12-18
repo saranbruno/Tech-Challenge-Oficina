@@ -16,7 +16,7 @@ No EKS, o HPA sozinho não basta: quando as réplicas novas não cabem nos nós 
 A escalabilidade usa duas camadas complementares:
 
 1. **Pods:** o HPA `autoscaling/v2` existente continua sendo a única forma de escalar a aplicação, por CPU e memória, com os requests declarados no Deployment. O Metrics Server é instalado como addon gerenciado do EKS para fornecer as métricas de recursos.
-2. **Nós:** o Cluster Autoscaler, instalado por Helm no `infra-k8s` com IRSA, observa pods `Pending` por falta de recursos e ajusta a capacidade desejada do Auto Scaling Group do managed node group, entre 1 e 3 nós `t3.medium`. Remove nós ociosos depois de 5 minutos sem uso, reagendando os pods restantes.
+2. **Nós:** o Cluster Autoscaler, instalado por Helm no `infra-k8s` com IRSA, observa pods `Pending` por falta de recursos e ajusta a capacidade desejada do Auto Scaling Group do managed node group, entre 1 e 3 nós `c7i-flex.large` (2 vCPU e 4 GiB, o tipo elegível ao plano Free da conta com a capacidade planejada para o `t3.medium`). Remove nós ociosos depois de 5 minutos sem uso, reagendando os pods restantes.
 
 Regras associadas:
 
