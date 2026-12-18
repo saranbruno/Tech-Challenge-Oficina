@@ -34,7 +34,7 @@ O enunciado exige deploy automático das branches de homologação e de produç�
 - O bootstrap, aplicado uma única vez com o perfil administrativo do usuário, cria o provedor OIDC do GitHub e três roles por repositório de infraestrutura.
 - Role de plan: `ReadOnlyAccess`, leitura do state e escrita somente dos arquivos de lock do próprio prefixo. O trust aceita apenas `repo:<dono>@<id do dono>/<repositório>@<id do repositório>:pull_request`, o subject imutável que o GitHub emite nos repositórios novos; os identificadores numéricos impedem que um repositório recriado com o mesmo nome herde o acesso.
 - Roles de apply `homolog` e `production`: `AdministratorAccess`. O trust aceita apenas `repo:<dono>@<id do dono>/<repositório>@<id do repositório>:environment:<ambiente>`, e cada GitHub Environment só aceita deploy da sua branch (`homolog` da `staging`, `production` da `main`).
-- ARNs e nome do bucket ficam em GitHub Secrets, para que o ID da conta não apareça nos logs públicos.
+- ARNs e nome do bucket ficam em GitHub Secrets, fora do código versionado. O ID da conta não é credencial e aparece nos ARNs dos logs de `plan` e `apply` dos repositórios públicos; o acesso é protegido pelo trust OIDC restrito por repositório e environment.
 - As roles da aplicação e da Function serão criadas nos dias de deploy desses repositórios, com permissões restritas ao que cada pipeline publica.
 
 ### State do Terraform
