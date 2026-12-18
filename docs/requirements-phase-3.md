@@ -48,6 +48,13 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 - F3-ENT-07 concluído: em 2026-12-16, `soat-architecture` aparece com permissão `write` nos quatro repositórios e sem convites pendentes, conforme `collaborators/soat-architecture/permission` e `invitations` da API do GitHub. A conferência é repetida no Dia 14.
 - A CI da aplicação passou a fixar o kubectl em v1.35.0: sem versão, o `azure/setup-kubectl` recaía no kubectl v1.15.0 quando a consulta da versão estável falhava, o que quebrou a validação dos manifestos no PR #4.
 
+## Situação após os Dias 2 e 3
+
+- Região alterada de `us-east-1` para `us-east-2` em 2026-12-17: a conta do projeto está no plano Free da AWS, e uma Service Control Policy da AWS nega EC2, EKS, Lambda e os demais serviços do projeto fora da região de origem da conta (RFC-001 revisada). O Amazon Data Firehose é negado também em `us-east-2`.
+- F3-INF-05 parcial: bootstrap (state S3 com lock nativo, OIDC do GitHub, roles por repositório e environment, AWS Budget) e stacks `shared`, `homolog` e `production` dos dois repositórios de infraestrutura codificados e validados (`fmt`, `validate`, `tflint`, `actionlint`); bucket do state criado e `plan` do bootstrap executado na conta real (1 import, 22 criações, 1 alteração). O `apply` do bootstrap aguarda autorização do usuário.
+- F3-INF-04 parcial: rede, EKS 1.37, managed node group com Cluster Autoscaler, Metrics Server, AWS Load Balancer Controller, External Secrets Operator, namespaces e ECR codificados no `infra-k8s`; `plan` local de teste com 56 recursos. O provisionamento ocorre pelo pipeline da `main`, depois do bootstrap e do Pull Request.
+- F3-DOC-03 parcial: RFC-001, RFC-002 e RFC-003 publicadas. F3-DOC-04 parcial: ADR-001 publicado.
+
 ## Autenticação e API Gateway
 
 | ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
@@ -83,7 +90,7 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 
 | ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| F3-OBS-01 | Integração com Datadog ou New Relic. | APP, K8S, LAMBDA | Inexistente. | New Relic: agente PHP, `nri-bundle` e Metric Streams e logs via Firehose. | Entidades da aplicação, cluster, Lambda e Gateway visíveis no New Relic. | 12 | Pendente |
+| F3-OBS-01 | Integração com Datadog ou New Relic. | APP, K8S, LAMBDA | Inexistente. | New Relic: agente PHP, `nri-bundle` e Metric Streams e logs via Firehose (Firehose negado pela SCP da conta; alternativa a decidir no Dia 12). | Entidades da aplicação, cluster, Lambda e Gateway visíveis no New Relic. | 12 | Pendente |
 | F3-OBS-02 | Monitorar a latência das APIs. | APP, K8S | Inexistente. | APM e access logs do Gateway. | Latência p50, p95 e p99 no dashboard. | 12, 13 | Pendente |
 | F3-OBS-03 | Monitorar o consumo de CPU e memória do Kubernetes. | K8S | Métricas apenas pelo Metrics Server. | `nri-bundle` com infraestrutura e kube-state-metrics. | CPU e memória de nós e pods no dashboard. | 12, 13 | Pendente |
 | F3-OBS-04 | Monitorar healthchecks e uptime. | APP, K8S | `/up` e `/readyz` existentes. | Monitores Synthetics por ambiente. | Histórico de uptime e alerta de healthcheck. | 13 | Parcial |
@@ -108,8 +115,8 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | F3-DOC-01 | Diagrama de Componentes com visão de nuvem, APIs, banco e monitoramento. | APP | Diagrama da Fase 2 com Kind. | `docs/fase-3/architecture.md` só com componentes implementados. | Diagrama revisado contra a infraestrutura ativa. | 14 | Pendente |
 | F3-DOC-02 | Diagrama de Sequência dos fluxos de autenticação e de abertura de OS. | APP | Inexistente. | `docs/fase-3/sequence-diagrams.md`. | Diagramas coerentes com o fluxo validado ponta a ponta. | 10, 14 | Pendente |
-| F3-DOC-03 | RFCs para decisões técnicas relevantes, incluindo nuvem, banco e estratégia de autenticação. | APP | Inexistente. | `docs/fase-3/rfcs/` com nuvem, infraestrutura compartilhada e custo, rede, banco e autenticação. | RFCs publicadas. | 2, 3, 4, 7 | Pendente |
-| F3-DOC-04 | ADRs para decisões arquiteturais permanentes, incluindo padrão de comunicação e uso de HPA. | APP | Inexistente. | `docs/fase-3/adrs/` com HPA e Cluster Autoscaler e padrão de comunicação. | ADRs publicadas. | 3, 8 | Pendente |
+| F3-DOC-03 | RFCs para decisões técnicas relevantes, incluindo nuvem, banco e estratégia de autenticação. | APP | Inexistente. | `docs/fase-3/rfcs/` com nuvem, infraestrutura compartilhada e custo, rede, banco e autenticação. | RFCs publicadas. | 2, 3, 4, 7 | Parcial |
+| F3-DOC-04 | ADRs para decisões arquiteturais permanentes, incluindo padrão de comunicação e uso de HPA. | APP | Inexistente. | `docs/fase-3/adrs/` com HPA e Cluster Autoscaler e padrão de comunicação. | ADRs publicadas. | 3, 8 | Parcial |
 
 ## Entregáveis
 

@@ -1,7 +1,7 @@
 # RFC-002 — Infraestrutura compartilhada, custo e acesso da CI
 
 - Estado: Aceita
-- Data: 2026-12-16
+- Data: 2026-12-16 (revisada em 2026-12-17)
 - Autor: Bruno da Silva Saran (Grupo 55)
 - Repositórios afetados: todos
 
@@ -46,7 +46,8 @@ O enunciado exige deploy automático das branches de homologação e de produç�
 ### Custo
 
 - Ambiente ligado sob demanda: ativo durante desenvolvimento, gravação e avaliação, e destruído depois pelo workflow manual, na ordem `homolog`, `production` e `shared`.
-- AWS Budget mensal de US$ 50, com alertas em 50%, 80% e 100% do gasto real e em 100% da previsão. O e-mail de alerta é informado em arquivo local não versionado.
+- AWS Budget mensal de US$ 50, com alertas em 50%, 80% e 100% do gasto real e em 100% da previsão. O e-mail de alerta é informado em arquivo local não versionado; sem e-mail informado, o budget é criado sem alertas, que passam a existir no próximo `apply` do bootstrap com o e-mail preenchido.
+- A conta está no plano Free, com US$ 100 em créditos. Na estimativa de cerca de US$ 5 por dia com tudo ligado, os créditos cobrem cerca de 20 dias de ambiente ativo, o que reforça o desligamento sob demanda.
 - Recursos de alto custo fixo (NAT Gateway, RDS Multi-AZ e clusters por ambiente) ficam fora do escopo e são registrados como evolução.
 
 ## Alternativas consideradas
@@ -64,3 +65,4 @@ O enunciado exige deploy automático das branches de homologação e de produç�
 | Role de apply com `AdministratorAccess` | Trust OIDC restrito a repositório e environment, branches protegidas e environments limitados por branch |
 | Custo esquecido com o ambiente ligado | AWS Budget com alertas e workflow de destroy documentado |
 | Perda do state | Versionamento do bucket e `prevent_destroy` |
+| Créditos do plano Free esgotados antes da entrega | Ambiente destruído fora das sessões de trabalho, budget e medição diária do custo |

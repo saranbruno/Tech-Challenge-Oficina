@@ -1,7 +1,7 @@
 # RFC-001 — Escolha da nuvem: AWS
 
 - Estado: Aceita
-- Data: 2026-12-16
+- Data: 2026-12-16 (revisada em 2026-12-17)
 - Autor: Bruno da Silva Saran (Grupo 55)
 - Repositórios afetados: todos
 
@@ -32,7 +32,7 @@ Critérios de decisão:
 
 ## Proposta
 
-Adotar AWS, em conta própria e na região `us-east-1`:
+Adotar AWS, em conta própria e na região `us-east-2` (Ohio):
 
 - API Gateway HTTP API com JWT Authorizer nativo, que valida o token da Function sem uma Lambda authorizer adicional;
 - Lambda Node.js 22 para a autenticação por CPF ou CNPJ;
@@ -42,7 +42,11 @@ Adotar AWS, em conta própria e na região `us-east-1`:
 - ECR para a imagem e Secrets Manager para os segredos;
 - OIDC do GitHub Actions para todos os pipelines.
 
-`us-east-1` foi escolhida por ter todos os serviços necessários e preços menores que `sa-east-1`. A latência adicional a partir do Brasil, de cerca de 120 ms, não afeta a demonstração.
+A proposta original era `us-east-1`. Em 2026-12-17, a conta própria criada para o projeto mostrou estar no plano Free da AWS (créditos de US$ 100, expiração em 2027-06-17), gerenciado por uma AWS Organization da própria AWS. Uma Service Control Policy dessa organização negou em `us-east-1` EC2, EKS, Lambda, RDS, ECR, Secrets Manager, SES, SNS, ELB e API Gateway; EC2, EKS e Lambda foram negados também nas outras 14 regiões testadas, exceto na região de origem da conta, `us-east-2`. Em `us-east-2`, todos esses serviços responderam e um `ec2 run-instances --dry-run` com `t3.medium` foi autorizado.
+
+`us-east-2` tem todos os serviços necessários, com preços equivalentes aos de `us-east-1` para EKS, EC2, RDS, Lambda e API Gateway, e menores que os de `sa-east-1`. A latência adicional a partir do Brasil não afeta a demonstração. A região é uma variável em todos os stacks e nos workflows, e a migração para outra região exige somente trocá-la antes do primeiro provisionamento.
+
+Exceção encontrada: o Amazon Data Firehose é negado também em `us-east-2`. O envio de métricas e logs da AWS para o New Relic, previsto por Firehose, é revisto no dia de observabilidade.
 
 ## Consequências
 
@@ -50,3 +54,4 @@ Adotar AWS, em conta própria e na região `us-east-1`:
 - O EKS cobra pelo plano de controle por hora; o custo é controlado pelo ambiente sob demanda e pelo AWS Budget (RFC-002).
 - O SES e o SNS começam em sandbox: só destinatários verificados recebem mensagens, o que basta para homologação e demonstração.
 - Há dependência de um único provedor, aceitável para o escopo acadêmico; o Terraform e os contratos internos da aplicação limitam o acoplamento ao código de infraestrutura e aos adapters.
+- O plano Free limita a conta à região de origem e aos créditos promocionais; ao fim dos créditos ou do prazo, a conta precisa migrar para o plano pago para continuar ativa.
