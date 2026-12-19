@@ -29,6 +29,8 @@ A aplicação escolhe o schema pela variável `DB_SCHEMA` (`search_path` da cone
 
 Validação local em 2026-12-18: o SQL do Job de provisionamento do `infra-db` criou o schema `homolog` e as roles num database do Docker Compose; com `DB_SCHEMA=homolog` e a role `tc_oficina_homolog`, `migrate:fresh` criou as 17 tabelas somente em `homolog`, `migrate:rollback` reverteu todas, a migration de status foi revertida e reaplicada isoladamente, e a suíte de integração completa passou (208 testes, 734 asserções, 1 ignorado por depender do Mailpit).
 
+Validação na AWS em 2026-12-19, num pod temporário do namespace `homolog` com as credenciais do ambiente: sessão TLSv1.3 com `sslmode=verify-full`; a role da aplicação escreve no schema `homolog` e recebe `permission denied` nos schemas `production` e `public`; a role da Function lê, não escreve (`cannot execute INSERT in a read-only transaction`) e não acessa `production`; conexão sem TLS recusada. A configuração da instância e a saída completa estão em [`evidence/database-aws/`](evidence/database-aws/).
+
 ## Diagrama entidade-relacionamento
 
 As tabelas de infraestrutura do Laravel (`cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `sessions`, `password_reset_tokens` e `migrations`) não participam do domínio e ficam fora do diagrama.

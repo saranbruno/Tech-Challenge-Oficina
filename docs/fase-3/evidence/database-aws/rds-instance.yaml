@@ -1,0 +1,23 @@
+AllocatedStorage: 20
+AutoMinorVersionUpgrade: false
+AvailabilityZone: us-east-2b
+BackupRetentionPeriod: 1
+CACertificate: rds-ca-rsa2048-g1
+Class: db.t4g.micro
+DeletionProtection: false
+Engine: postgres
+EngineVersion: '18.7'
+LogsExported:
+- postgresql
+MasterUserSecretStatus: active
+MultiAZ: false
+ParameterApplyStatus: in-sync
+ParameterGroup: tc-oficina-postgres18
+PubliclyAccessible: false
+Status: available
+StorageEncrypted: true
+StorageType: gp3
+SubnetGroup: tc-oficina
+Subnets:
+- subnet-0b9f654f5a1a7f3e7
+- subnet-0cd6399ccab8b6546

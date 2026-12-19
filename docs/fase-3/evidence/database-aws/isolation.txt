@@ -1,0 +1,26 @@
+== aplicacao: sessao TLS
+   tc_oficina_homolog|homolog|t|TLSv1.3|TLS_AES_256_GCM_SHA384
+   PostgreSQL 18.7 on aarch64-unknown-linux-gnu, compiled by aarch64-unknown-linux-gnu-gcc (GCC) 12.4.0, 64-bit
+== aplicacao: escrita no proprio schema
+   1
+== aplicacao: schema production
+   ERROR:  permission denied for schema production
+   LINE 1: create table production.evidencia (id int)
+                        ^
+== aplicacao: schema public
+   ERROR:  permission denied for schema public
+   LINE 1: create table public.evidencia (id int)
+                        ^
+== aplicacao: criar database
+   ERROR:  permission denied to create database
+== function: leitura
+   tc_oficina_auth_homolog|1
+== function: escrita
+   ERROR:  cannot execute INSERT in a read-only transaction
+== function: schema production
+   ERROR:  permission denied for schema production
+   LINE 1: select 1 from production.qualquer
+                         ^
+== aplicacao: conexao sem TLS
+   psql: error: connection to server at "tc-oficina.czmiu2cqma0z.us-east-2.rds.amazonaws.com" (10.40.152.65), port 5432 failed: FATAL:  no pg_hba.conf entry for host "10.40.31.74", user "tc_oficina_homolog", database "oficina", no encryption
+== limpeza
