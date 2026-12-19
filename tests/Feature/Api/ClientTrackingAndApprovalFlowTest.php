@@ -84,6 +84,7 @@ class ClientTrackingAndApprovalFlowTest extends TestCase
             DB::table('service_orders')->where('id', $orderId)->update([
                 'status' => $state,
                 $timestampColumn => $timestamp,
+                ...($state === 'cancelled' ? ['delivered_at' => null] : []),
             ]);
 
             $this->withToken($adminToken)

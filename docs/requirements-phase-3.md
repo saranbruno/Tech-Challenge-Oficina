@@ -54,7 +54,13 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 - F3-INF-05 parcial: bootstrap aplicado em 2026-12-18 (state S3 com lock nativo, OIDC do GitHub com subject imutável, roles por repositório e environment, AWS Budget); pipelines dos dois repositórios de infraestrutura verdes: plan em PR pela role somente leitura, apply de `homolog` na `staging` e de `shared`/`production` na `main`. Faltam os stacks dos dias seguintes (RDS, Lambda, API Gateway, notificações e observabilidade).
 - F3-INF-04 parcial: rede, EKS 1.37, managed node group `c7i-flex.large` (o plano Free recusa `t3.medium`), Cluster Autoscaler, Metrics Server, AWS Load Balancer Controller, External Secrets Operator, namespaces e ECR aplicados pela `main` do `infra-k8s` em 2026-12-18. Escala de nós comprovada (1 -> 3 nós em cerca de 45 segundos e volta a 1 nó cerca de 5 minutos após a remoção da carga). Falta a escala de pods da aplicação pelo HPA no EKS (Dias 9 e 10).
 - F3-REPO-02 parcial: `infra-k8s` e `infra-db` com pipelines verdes na AWS por OIDC; aplicação e Function nos Dias 7, 9 e 10.
-- F3-DOC-03 parcial: RFC-001, RFC-002 e RFC-003 publicadas. F3-DOC-04 parcial: ADR-001 publicado.
+- F3-DOC-03 parcial: RFC-001, RFC-002, RFC-003 e RFC-004 publicadas. F3-DOC-04 parcial: ADR-001 publicado.
+
+## Situação após os Dias 4 e 5
+
+- F3-INF-03 parcial: `infra-db` com o módulo RDS PostgreSQL 18.7 (`db.t4g.micro`, single-AZ, privado, criptografado, TLS obrigatório, senha mestre no Secrets Manager), credenciais por ambiente com senhas write-only fora do state, role IRSA e Job idempotente de provisionamento de schemas e roles. O SQL do Job foi validado em PostgreSQL 18.4 local: idempotência, rotação de senha, isolamento entre schemas e role da Function somente leitura. A instância ainda não existe: o merge na `main` do `infra-k8s` (access entries do pipeline do banco) e do `infra-db` aguarda autorização do usuário.
+- F3-AUTH-04 parcial: `customers.status` implementado com check constraint, padrão `active`, alteração pelo `PUT` e exibição na resposta; role `tc_oficina_auth_<ambiente>` somente leitura definida. A consulta da Function entra no Dia 7.
+- F3-DB-01, F3-DB-02 e F3-DB-03 concluídos: RFC-004, `docs/fase-3/database.md` com justificativa, ER em Mermaid, relacionamentos, constraints da auditoria e `EXPLAIN ANALYZE` antes e depois sobre volume reproduzível; aplicação validada com `DB_SCHEMA=homolog` e a role de privilégio mínimo.
 
 ## Autenticação e API Gateway
 
@@ -63,7 +69,7 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 | F3-AUTH-01 | API Gateway controla e roteia o tráfego da aplicação e da Function. | K8S | Inexistente; acesso direto ao Service no Kind. | HTTP API por ambiente, VPC Link, NLB interno, throttling e access logs JSON. | Rotas e authorizer conferidos na AWS; chamadas pela URL pública do Gateway. | 8, 10 | Pendente |
 | F3-AUTH-02 | Rotas sensíveis protegidas com autenticação via CPF. | APP, K8S | Rotas do cliente usam documento e token de acompanhamento. | JWT Authorizer em `/api/client/*` e revalidação na aplicação; cliente só acessa as próprias OS. | 401 sem token no Gateway e na aplicação; 404 para OS de terceiros; sucesso com token válido. | 6, 8, 10 | Pendente |
 | F3-AUTH-03 | A Function valida o CPF do cliente. | LAMBDA | Inexistente. | Validação de dígitos verificadores de CPF e também de CNPJ, por decisão do usuário. | Testes unitários de válidos, inválidos e formatos. | 7 | Pendente |
-| F3-AUTH-04 | A Function consulta a existência e o status do cliente na base de dados. | LAMBDA, APP, DB | `customers` sem status. | Coluna `customers.status` (`active`/`inactive`); consulta somente leitura com role dedicada. | Teste de integração em PostgreSQL; cliente inativo e inexistente recebem a mesma resposta genérica. | 4, 5, 7, 10 | Pendente |
+| F3-AUTH-04 | A Function consulta a existência e o status do cliente na base de dados. | LAMBDA, APP, DB | `customers` sem status. | Coluna `customers.status` (`active`/`inactive`); consulta somente leitura com role dedicada. | Teste de integração em PostgreSQL; cliente inativo e inexistente recebem a mesma resposta genérica. | 4, 5, 7, 10 | Parcial |
 | F3-AUTH-05 | A Function gera e devolve um JWT válido para as APIs protegidas. | LAMBDA, APP | JWT existe apenas para administradores. | JWT RS256 com `iss`, `aud`, `sub`, `exp`, `jti` e `kid`; JWKS público. | Token aceito pelo Gateway e pela aplicação; token adulterado, expirado ou de outro ambiente rejeitado. | 6, 7, 10 | Pendente |
 
 ## Repositórios e CI/CD
@@ -82,7 +88,7 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | F3-INF-01 | API Gateway para controle e roteamento. | K8S | Inexistente. | AWS API Gateway HTTP API. | Ver F3-AUTH-01. | 8 | Pendente |
 | F3-INF-02 | Function Serverless para autenticação. | LAMBDA | Inexistente. | AWS Lambda Node.js 22 por ambiente, em subnets privadas. | Função publicada pelo pipeline e invocada pelo Gateway. | 7, 10 | Pendente |
-| F3-INF-03 | Banco de dados gerenciado. | DB | PostgreSQL em StatefulSet no Kind. | Amazon RDS for PostgreSQL privado e criptografado, com schemas por ambiente. | Instância ativa, sem acesso público, conectada pela aplicação e pela Function. | 4 | Pendente |
+| F3-INF-03 | Banco de dados gerenciado. | DB | PostgreSQL em StatefulSet no Kind. | Amazon RDS for PostgreSQL privado e criptografado, com schemas por ambiente. | Instância ativa, sem acesso público, conectada pela aplicação e pela Function. | 4 | Parcial |
 | F3-INF-04 | Cluster Kubernetes com escalabilidade. | K8S, APP | HPA por CPU e memória no Kind. | Amazon EKS com node group, Cluster Autoscaler e HPA por CPU e memória. | Escala de pods e de nós observada sob carga. | 3, 9, 13 | Parcial |
 | F3-INF-05 | Terraform para provisionamento. | K8S, DB, LAMBDA | Terraform do Kind e do PostgreSQL no Kubernetes. | Terraform com state remoto em S3 e execução pelos pipelines. | `plan` e `apply` nos pipelines; state remoto com lock. | 2, 3, 4, 8, 10, 12, 13 | Parcial |
 | F3-INF-06 | Solução serverless para notificações, conforme o desafio. | APP, K8S | Mailpit local, SMTP e Twilio configuráveis. | Adapters Amazon SES e Amazon SNS com IRSA; Mailpit e fake local preservados. | E-mail e SMS reais em homologação para destinatários verificados; regras de canal testadas. | 11 | Pendente |
@@ -106,9 +112,9 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 
 | ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| F3-DB-01 | Justificativa formal da escolha do banco. | APP | Justificativa informal nas fases anteriores. | RFC do banco gerenciado e `docs/fase-3/database.md`. | Documento revisado. | 4, 5 | Pendente |
-| F3-DB-02 | Ajustes no modelo relacional que garantam consistência e performance. | APP | 13 migrations com FKs e check constraints. | `customers.status`, índices compostos e revisão de constraints. | Migrations testadas; `EXPLAIN ANALYZE` antes e depois. | 5 | Pendente |
-| F3-DB-03 | Diagramas ER com explicação dos relacionamentos. | APP | Diagramas DDD sem ER completo. | Diagrama ER em Mermaid e descrição de cada relacionamento. | Documento revisado e coerente com as migrations. | 5 | Pendente |
+| F3-DB-01 | Justificativa formal da escolha do banco. | APP | Justificativa informal nas fases anteriores. | RFC do banco gerenciado e `docs/fase-3/database.md`. | Documento revisado. | 4, 5 | Concluído |
+| F3-DB-02 | Ajustes no modelo relacional que garantam consistência e performance. | APP | 13 migrations com FKs e check constraints. | `customers.status`, índices compostos e revisão de constraints. | Migrations testadas; `EXPLAIN ANALYZE` antes e depois. | 5 | Concluído |
+| F3-DB-03 | Diagramas ER com explicação dos relacionamentos. | APP | Diagramas DDD sem ER completo. | Diagrama ER em Mermaid e descrição de cada relacionamento. | Documento revisado e coerente com as migrations. | 5 | Concluído |
 
 ## Documentação da arquitetura
 

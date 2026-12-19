@@ -1,0 +1,23 @@
+BEGIN
+TRUNCATE TABLE
+INSERT 0 1
+INSERT 0 20000
+INSERT 0 25000
+INSERT 0 40
+INSERT 0 200
+INSERT 0 100000
+INSERT 0 200000
+INSERT 0 200000
+INSERT 0 66666
+COMMIT
+ANALYZE
+           tabela            | linhas 
+-----------------------------+--------
+ customers                   |  20000
+ vehicles                    |  25000
+ stock_movements             | 100000
+ service_order_services      | 266666
+ service_orders              | 200000
+ service_orders operacionais |   4000
+(6 rows)
+

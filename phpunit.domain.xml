@@ -13,6 +13,8 @@
     </testsuites>
     <source>
         <include>
+            <file>app/Domain/Customer/Customer.php</file>
+            <file>app/Domain/Customer/Enums/CustomerStatus.php</file>
             <file>app/Domain/Customer/ValueObjects/Document.php</file>
             <file>app/Domain/Customer/ValueObjects/Email.php</file>
             <file>app/Domain/Customer/ValueObjects/Phone.php</file>

@@ -6,6 +6,7 @@ use App\Application\Customer\Contracts\CustomerRepository;
 use App\Application\Shared\Data\PaginatedResult;
 use App\Application\Shared\Exceptions\ResourceNotFound;
 use App\Domain\Customer\Customer;
+use App\Domain\Customer\Enums\CustomerStatus;
 use App\Domain\Customer\ValueObjects\Document;
 use App\Domain\Customer\ValueObjects\Email;
 use App\Domain\Customer\ValueObjects\Phone;
@@ -57,6 +58,7 @@ class EloquentCustomerRepository implements CustomerRepository
             'document_type' => $customer->document->type->value,
             'email' => $customer->email?->value,
             'phone' => $customer->phone?->value,
+            'status' => $customer->status->value,
         ])->save();
 
         return $this->toDomain($model);
@@ -86,6 +88,7 @@ class EloquentCustomerRepository implements CustomerRepository
             new Document($model->document),
             $model->email === null ? null : new Email($model->email),
             $model->phone === null ? null : new Phone($model->phone),
+            CustomerStatus::from($model->status),
         );
     }
 }

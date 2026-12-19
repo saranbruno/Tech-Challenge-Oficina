@@ -19,6 +19,7 @@ class CustomerResource extends JsonResource
             'document_type' => $customer->document->type->value,
             'email' => $customer->email?->value,
             'phone' => $customer->phone?->value,
+            'status' => $customer->status->value,
         ];
     }
 

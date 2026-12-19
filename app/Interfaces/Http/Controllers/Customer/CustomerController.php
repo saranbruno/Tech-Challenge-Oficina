@@ -53,6 +53,7 @@ class CustomerController
             $request->string('document')->toString(),
             $request->validated('email'),
             $request->validated('phone'),
+            $request->validated('status'),
         );
 
         return new CustomerResource($updated);

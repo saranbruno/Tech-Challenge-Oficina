@@ -8,6 +8,7 @@ use App\Application\ServiceOrder\Exceptions\InsufficientInventoryStock;
 use App\Application\ServiceOrder\Exceptions\VehicleDoesNotBelongToCustomer;
 use App\Application\Shared\Exceptions\ResourceNotFound;
 use App\Application\Vehicle\Exceptions\DuplicateLicensePlate;
+use App\Domain\Customer\Exceptions\InvalidCustomerStatus;
 use App\Domain\Customer\Exceptions\InvalidDocument;
 use App\Domain\Customer\Exceptions\InvalidEmail;
 use App\Domain\Customer\Exceptions\InvalidPhone;
@@ -93,6 +94,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (InvalidPhone $exception, Request $request) {
             return ApiErrorResponse::make('invalid_phone', $exception->getMessage(), 422);
+        });
+
+        $exceptions->render(function (InvalidCustomerStatus $exception, Request $request) {
+            return ApiErrorResponse::make('invalid_customer_status', $exception->getMessage(), 422);
         });
 
         $exceptions->render(function (DuplicateCustomerDocument $exception, Request $request) {

@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Infrastructure\Persistence\Eloquent\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -176,7 +177,12 @@ class ServiceOrderAdministrationTest extends TestCase
             'status' => $status,
             'total_amount' => 25000,
             'received_at' => now()->subHours(3),
-            'execution_started_at' => $status === 'in_execution' ? now()->subHour() : null,
+            'diagnosis_started_at' => $this->reached($status, ['in_diagnosis', 'awaiting_approval', 'in_execution', 'finalized', 'delivered'], 150),
+            'awaiting_approval_at' => $this->reached($status, ['awaiting_approval', 'in_execution', 'finalized', 'delivered'], 120),
+            'execution_started_at' => $this->reached($status, ['in_execution', 'finalized', 'delivered'], 60),
+            'finalized_at' => $this->reached($status, ['finalized', 'delivered'], 30),
+            'delivered_at' => $this->reached($status, ['delivered'], 10),
+            'cancelled_at' => $this->reached($status, ['cancelled'], 10),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -195,6 +201,11 @@ class ServiceOrderAdministrationTest extends TestCase
         ]);
 
         return $serviceOrderId;
+    }
+
+    private function reached(string $status, array $statuses, int $minutesAgo): ?Carbon
+    {
+        return in_array($status, $statuses, true) ? now()->subMinutes($minutesAgo) : null;
     }
 
     private function validCnpj(string $seed): string

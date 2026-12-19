@@ -18,9 +18,17 @@ final readonly class UpdateCustomer
         string $document,
         ?string $email = null,
         ?string $phone = null,
+        ?string $status = null,
     ): Customer {
-        $this->customers->findOrFail($id);
+        $current = $this->customers->findOrFail($id);
 
-        return $this->customers->save($this->factory->make($id, $name, $document, $email, $phone));
+        return $this->customers->save($this->factory->make(
+            $id,
+            $name,
+            $document,
+            $email,
+            $phone,
+            $status ?? $current->status->value,
+        ));
     }
 }

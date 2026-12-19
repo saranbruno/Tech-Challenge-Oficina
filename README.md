@@ -19,6 +19,10 @@ O projeto passa a ser organizado em quatro repositorios, cada um com CI/CD e dep
 
 Os links dos deploys ativos e das documentacoes arquiteturais sao adicionados conforme cada etapa e publicada. Os artefatos das Fases 1 e 2 permanecem preservados.
 
+Documentacao da Fase 3 publicada: [RFCs](docs/fase-3/rfcs/README.md), [ADRs](docs/fase-3/adrs/README.md) e [banco de dados](docs/fase-3/database.md) (justificativa, diagrama ER, relacionamentos, constraints e `EXPLAIN ANALYZE` dos indices).
+
+A conexao `pgsql` le o schema em `DB_SCHEMA` (padrao `public`). Na AWS, cada ambiente usa o seu schema (`homolog` ou `production`) no RDS compartilhado, com role propria criada pelo repositorio `tech-challenge-oficina-infra-db`.
+
 ## Fase 2
 
 A evolucao da Fase 2 ocorre na branch `fase-2` em um roadmap de 30 dias, preservando os comportamentos validos da Fase 1. A [matriz de requisitos](docs/requirements-phase-2.md) relaciona cada requisito consolidado com criterio verificavel, implementacao, teste, evidencia e dias responsaveis. O acompanhamento operacional permanece em `docs/project-progress.md`.
@@ -271,7 +275,9 @@ O cadastro minimo possui `name` e `document`. Os campos `email` e `phone` sao op
 
 O nucleo de notificacoes aplica melhor esforco a todos os contatos disponiveis: tenta e-mail quando existe e-mail, SMS quando existe telefone e ambos quando os dois existem. Falhas sao isoladas e registradas sem destinatario ou conteudo sensivel. O e-mail usa Mailpit local ou SMTP por configuracao; o SMS usa adapter de log local/CI ou Twilio por configuracao externa, com limite de 160 caracteres. A notificacao e acionada depois das transicoes persistidas da OS. A politica detalhada esta em `docs/notifications.md`.
 
-CPF e CNPJ podem ser enviados com ou sem pontuacao, sao normalizados para somente digitos e validados pelos digitos verificadores antes da persistencia. O PostgreSQL tambem impede documentos duplicados, restringe o tipo e o tamanho estrutural do documento e protege o formato persistido do telefone.
+CPF e CNPJ podem ser enviados com ou sem pontuacao, sao normalizados para somente digitos e validados pelos digitos verificadores antes da persistencia. O PostgreSQL tambem impede documentos duplicados, aceita somente digitos com 11 posicoes para CPF e 14 para CNPJ e protege o formato persistido do telefone.
+
+Todo cliente tem `status` `active` ou `inactive`. O cliente nasce ativo; o `PUT` aceita `status` para inativar ou reativar e mantem o status atual quando o campo e omitido. Cliente inativo continua com cadastro, veiculos e OS preservados, mas nao obtem JWT na Function de autenticacao da Fase 3. O PostgreSQL restringe os valores por check constraint.
 
 Todos os endpoints exigem JWT administrativo:
 

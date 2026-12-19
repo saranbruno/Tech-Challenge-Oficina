@@ -67,7 +67,7 @@ flowchart LR
 | Contexto conceitual | Responsabilidade | Principais identificadores |
 | --- | --- | --- |
 | Identidade Administrativa | Autenticar o Administrador e emitir ou renovar JWT. | `LoginAdmin`, `RefreshAdminToken`, `AdminTokenProvider` |
-| Cadastro de Atendimento | Manter Clientes e Veículos e proteger sua relação de propriedade. | `Customer`, `Document`, `Email`, `Phone`, `Vehicle`, `LicensePlate` |
+| Cadastro de Atendimento | Manter Clientes e Veículos e proteger sua relação de propriedade. | `Customer`, `CustomerStatus`, `Document`, `Email`, `Phone`, `Vehicle`, `LicensePlate` |
 | Catálogo e Estoque | Manter Serviços, Peças, Insumos, saldos e movimentações. | `Service`, `InventoryItem`, `StockQuantity`, `StockMovementData` |
 | Atendimento da Oficina | Coordenar a OS, orçamento, acompanhamento, aprovação, decisão externa e ciclo operacional. | `ServiceOrder`, `ProcessServiceOrderBudgetDecision`, casos de uso em `Application/ServiceOrder` |
 | Comunicacao de Status | Preparar mensagens minimas e tentar todos os contatos disponiveis sem acoplar o Dominio a fornecedores. | `DispatchServiceOrderStatusNotification`, ports em `Application/Notification` |
@@ -83,6 +83,7 @@ flowchart TB
     Document["Document<br/>objeto de valor"]
     Email["Email<br/>objeto de valor opcional"]
     Phone["Phone<br/>objeto de valor opcional"]
+    CustomerStatus["CustomerStatus<br/>enumeração active/inactive"]
     VehicleRoot["Vehicle<br/>raiz de agregado"]
     Plate["LicensePlate<br/>objeto de valor"]
     ServiceRoot["Service<br/>raiz de agregado"]
@@ -97,6 +98,7 @@ flowchart TB
     CustomerRoot -->|possui| Document
     CustomerRoot -. pode possuir .-> Email
     CustomerRoot -. pode possuir .-> Phone
+    CustomerRoot -->|possui| CustomerStatus
     VehicleRoot -->|referencia customerId| CustomerRoot
     VehicleRoot -->|possui| Plate
     ServiceRoot -->|possui| UnitPrice
@@ -132,6 +134,14 @@ classDiagram
         +Document document
         +Email email
         +Phone phone
+        +CustomerStatus status
+        +isActive() bool
+    }
+    class CustomerStatus {
+        <<enumeration>>
+        Active
+        Inactive
+        +fromInput(string) CustomerStatus
     }
     class Document {
         +string value
@@ -232,6 +242,7 @@ classDiagram
     Customer *-- Document
     Customer o-- Email
     Customer o-- Phone
+    Customer *-- CustomerStatus
     Document --> DocumentType
     Vehicle *-- LicensePlate
     Vehicle --> Customer : customerId

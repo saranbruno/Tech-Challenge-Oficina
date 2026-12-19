@@ -10,6 +10,7 @@ Este glossário estabelece o vocabulário do domínio da oficina e seu mapeament
 | --- | --- | --- | --- |
 | Cliente | `Customer` | Pessoa física ou jurídica atendida pela oficina. Possui nome, documento e contatos opcionais. É o proprietário dos veículos e o titular das Ordens de Serviço. | Administrador, usuário |
 | Documento | `Document` | Objeto de valor que normaliza, classifica e valida um CPF ou CNPJ. Somente dígitos são persistidos e valores repetidos ou com dígitos verificadores inválidos são rejeitados. | Token, credencial |
+| Status do Cliente | `CustomerStatus`, `status` | Situação cadastral do Cliente: `active` ou `inactive`. Todo Cliente nasce ativo; o administrador altera o status pela atualização do cadastro. Cliente inativo não obtém JWT na Function de autenticação; o cadastro, os veículos e as OS existentes são preservados. | Exclusão, bloqueio de OS |
 | Contato do Cliente | `email`, `phone` | Meio opcional para notificações de status. E-mail e telefone são independentes, podem coexistir ou estar ambos ausentes; não existe canal preferencial cadastrado. | Credencial, canal obrigatório |
 | E-mail | `Email`, `email` | Endereço opcional validado e normalizado em letras minúsculas. Não identifica exclusivamente o Cliente. | Administrador, documento |
 | Telefone | `Phone`, `phone` | Número opcional normalizado e persistido no formato internacional E.164. Números brasileiros sem código do país recebem `+55`. Não identifica exclusivamente o Cliente. | WhatsApp, documento |

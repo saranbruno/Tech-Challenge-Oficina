@@ -1,0 +1,204 @@
+Pager usage is off.
+== Q1 fila operacional: contagem da paginacao
+                                                                   QUERY PLAN                                                                   
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=7660.19..7660.20 rows=1 width=8) (actual time=16.168..21.733 rows=1.00 loops=1)
+   Buffers: shared hit=5412
+   ->  Gather  (cost=7659.98..7660.19 rows=2 width=8) (actual time=15.985..21.726 rows=3.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=5412
+         ->  Partial Aggregate  (cost=6659.98..6659.99 rows=1 width=8) (actual time=12.004..12.005 rows=1.00 loops=3)
+               Buffers: shared hit=5412
+               ->  Parallel Seq Scan on service_orders  (cost=0.00..6656.00 rows=1592 width=0) (actual time=0.031..11.927 rows=1333.33 loops=3)
+                     Filter: ((status)::text = ANY ('{in_execution,awaiting_approval,in_diagnosis,received}'::text[]))
+                     Rows Removed by Filter: 65333
+                     Buffers: shared hit=5412
+ Planning Time: 0.099 ms
+ Execution Time: 21.773 ms
+(14 rows)
+
+== Q2 fila operacional: primeira pagina
+                                                                                                     QUERY PLAN                                                                                                     
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=7756.61..7758.36 rows=15 width=183) (actual time=17.082..22.732 rows=15.00 loops=1)
+   Buffers: shared hit=5516
+   ->  Gather Merge  (cost=7756.61..8201.51 rows=3820 width=183) (actual time=17.080..22.729 rows=15.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=5516
+         ->  Sort  (cost=6756.59..6760.57 rows=1592 width=183) (actual time=12.946..12.948 rows=12.67 loops=3)
+               Sort Key: (CASE status WHEN 'in_execution'::text THEN 1 WHEN 'awaiting_approval'::text THEN 2 WHEN 'in_diagnosis'::text THEN 3 WHEN 'received'::text THEN 4 ELSE NULL::integer END), received_at, id
+               Sort Method: top-N heapsort  Memory: 32kB
+               Buffers: shared hit=5516
+               Worker 0:  Sort Method: top-N heapsort  Memory: 32kB
+               Worker 1:  Sort Method: top-N heapsort  Memory: 32kB
+               ->  Parallel Seq Scan on service_orders  (cost=0.00..6671.92 rows=1592 width=183) (actual time=0.053..12.308 rows=1333.33 loops=3)
+                     Filter: ((status)::text = ANY ('{in_execution,awaiting_approval,in_diagnosis,received}'::text[]))
+                     Rows Removed by Filter: 65333
+                     Buffers: shared hit=5412
+ Planning Time: 0.105 ms
+ Execution Time: 22.804 ms
+(18 rows)
+
+== Q3 tempo medio de execucao: OS entregues em novembro
+                                                                                                  QUERY PLAN                                                                                                   
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Merge  (cost=8223.43..9830.66 rows=13800 width=179) (actual time=18.161..26.776 rows=15004.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=5482
+   ->  Sort  (cost=7223.40..7237.78 rows=5750 width=179) (actual time=13.491..13.725 rows=5001.33 loops=3)
+         Sort Key: id
+         Sort Method: quicksort  Memory: 1545kB
+         Buffers: shared hit=5482
+         Worker 0:  Sort Method: quicksort  Memory: 1042kB
+         Worker 1:  Sort Method: quicksort  Memory: 1038kB
+         ->  Parallel Seq Scan on service_orders  (cost=0.00..6864.33 rows=5750 width=179) (actual time=0.434..11.390 rows=5001.33 loops=3)
+               Filter: ((delivered_at >= '2026-11-01 00:00:00'::timestamp without time zone) AND (delivered_at < '2026-12-01 00:00:00'::timestamp without time zone) AND ((status)::text = 'delivered'::text))
+               Rows Removed by Filter: 61665
+               Buffers: shared hit=5406
+ Planning Time: 0.093 ms
+ Execution Time: 27.505 ms
+(16 rows)
+
+== Q4 tempo medio de execucao: OS entregues em novembro com o servico 5
+                                                                                                     QUERY PLAN                                                                                                      
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Merge  (cost=12119.23..12172.57 rows=458 width=179) (actual time=26.129..33.505 rows=492.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=7645
+   ->  Sort  (cost=11119.21..11119.68 rows=191 width=179) (actual time=20.981..20.994 rows=164.00 loops=3)
+         Sort Key: service_orders.id
+         Sort Method: quicksort  Memory: 59kB
+         Buffers: shared hit=7645
+         Worker 0:  Sort Method: quicksort  Memory: 57kB
+         Worker 1:  Sort Method: quicksort  Memory: 57kB
+         ->  Parallel Hash Join  (cost=4232.54..11111.97 rows=191 width=179) (actual time=8.074..20.761 rows=164.00 loops=3)
+               Hash Cond: (service_orders.id = service_order_services.service_order_id)
+               Buffers: shared hit=7629
+               ->  Parallel Seq Scan on service_orders  (cost=0.00..6864.33 rows=5750 width=179) (actual time=0.390..12.147 rows=5001.33 loops=3)
+                     Filter: ((delivered_at >= '2026-11-01 00:00:00'::timestamp without time zone) AND (delivered_at < '2026-12-01 00:00:00'::timestamp without time zone) AND ((status)::text = 'delivered'::text))
+                     Rows Removed by Filter: 61665
+                     Buffers: shared hit=5406
+               ->  Parallel Hash  (cost=4183.78..4183.78 rows=3901 width=8) (actual time=7.428..7.429 rows=2222.00 loops=3)
+                     Buckets: 8192  Batches: 1  Memory Usage: 384kB
+                     Buffers: shared hit=2223
+                     ->  Parallel Seq Scan on service_order_services  (cost=0.00..4183.78 rows=3901 width=8) (actual time=0.014..6.756 rows=2222.00 loops=3)
+                           Filter: (service_id = 5)
+                           Rows Removed by Filter: 86667
+                           Buffers: shared hit=2223
+ Planning:
+   Buffers: shared hit=16
+ Planning Time: 0.329 ms
+ Execution Time: 33.619 ms
+(28 rows)
+
+== Q5 historico de estoque de um item: primeira pagina
+                                                                          QUERY PLAN                                                                           
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.29..123.30 rows=15 width=70) (actual time=0.072..0.418 rows=15.00 loops=1)
+   Buffers: shared hit=47
+   ->  Index Scan Backward using stock_movements_pkey on stock_movements  (cost=0.29..4092.29 rows=499 width=70) (actual time=0.071..0.415 rows=15.00 loops=1)
+         Filter: (inventory_item_id = 42)
+         Rows Removed by Filter: 2945
+         Index Searches: 1
+         Buffers: shared hit=47
+ Planning Time: 0.106 ms
+ Execution Time: 0.441 ms
+(9 rows)
+
+== Q6 exclusao de cliente sem veiculos: verificacao das chaves estrangeiras
+BEGIN
+INSERT 0 1
+                                                            QUERY PLAN                                                             
+-----------------------------------------------------------------------------------------------------------------------------------
+ Delete on customers  (cost=0.29..8.30 rows=0 width=0) (actual time=0.167..0.167 rows=0.00 loops=1)
+   Buffers: shared hit=12 read=1
+   ->  Index Scan using customers_pkey on customers  (cost=0.29..8.30 rows=1 width=6) (actual time=0.042..0.043 rows=1.00 loops=1)
+         Index Cond: (id = 20001)
+         Index Searches: 1
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=5
+ Planning Time: 0.186 ms
+ Trigger for constraint vehicles_customer_id_foreign: time=2.081 calls=1
+ Trigger for constraint service_orders_customer_id_foreign: time=16.462 calls=1
+ Execution Time: 18.847 ms
+(12 rows)
+
+ROLLBACK
+== Q7 exclusao de veiculo sem OS: verificacao das chaves estrangeiras
+BEGIN
+INSERT 0 1
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Delete on vehicles  (cost=0.29..8.30 rows=0 width=0) (actual time=0.048..0.049 rows=0.00 loops=1)
+   Buffers: shared hit=7
+   ->  Index Scan using vehicles_pkey on vehicles  (cost=0.29..8.30 rows=1 width=6) (actual time=0.017..0.018 rows=1.00 loops=1)
+         Index Cond: (id = 25001)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.092 ms
+ Trigger for constraint service_orders_vehicle_id_foreign: time=17.117 calls=1
+ Execution Time: 17.235 ms
+(11 rows)
+
+ROLLBACK
+== Q8 exclusao de servico sem uso: verificacao das chaves estrangeiras
+BEGIN
+INSERT 0 1
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Delete on services  (cost=0.00..1.50 rows=0 width=0) (actual time=0.035..0.035 rows=0.00 loops=1)
+   Buffers: shared hit=5
+   ->  Seq Scan on services  (cost=0.00..1.50 rows=1 width=6) (actual time=0.005..0.006 rows=1.00 loops=1)
+         Filter: (id = 41)
+         Rows Removed by Filter: 40
+         Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=5
+ Planning Time: 0.109 ms
+ Trigger for constraint service_order_services_service_id_foreign: time=13.345 calls=1
+ Execution Time: 13.418 ms
+(11 rows)
+
+ROLLBACK
+== Q9 Function de autenticacao: status do cliente pelo documento
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using customers_document_unique on customers  (cost=0.29..8.30 rows=1 width=7) (actual time=0.026..0.027 rows=1.00 loops=1)
+   Index Cond: ((document)::text = '00000012345'::text)
+   Index Searches: 1
+   Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.207 ms
+ Execution Time: 0.049 ms
+(8 rows)
+
+== Q10 acompanhamento do cliente: documento e token
+                                                                                QUERY PLAN                                                                                 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.71..16.75 rows=1 width=179) (actual time=0.038..0.038 rows=1.00 loops=1)
+   Buffers: shared hit=7
+   ->  Nested Loop  (cost=0.71..16.75 rows=1 width=179) (actual time=0.037..0.038 rows=1.00 loops=1)
+         Join Filter: (customers.id = service_orders.customer_id)
+         Buffers: shared hit=7
+         ->  Index Scan using service_orders_tracking_token_hash_unique on service_orders  (cost=0.42..8.44 rows=1 width=179) (actual time=0.023..0.023 rows=1.00 loops=1)
+               Index Cond: (tracking_token_hash = 'c5729dc49b405c1704ec82b8ad25fc8376597a647dc719ed26fb2d39a7f9e156'::bpchar)
+               Index Searches: 1
+               Buffers: shared hit=4
+         ->  Index Scan using customers_document_unique on customers  (cost=0.29..8.30 rows=1 width=8) (actual time=0.012..0.012 rows=1.00 loops=1)
+               Index Cond: ((document)::text = '00000000042'::text)
+               Index Searches: 1
+               Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=20
+ Planning Time: 0.296 ms
+ Execution Time: 0.076 ms
+(17 rows)
+

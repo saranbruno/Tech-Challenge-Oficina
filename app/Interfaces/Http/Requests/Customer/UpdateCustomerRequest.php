@@ -2,4 +2,16 @@
 
 namespace App\Interfaces\Http\Requests\Customer;
 
-class UpdateCustomerRequest extends StoreCustomerRequest {}
+use App\Domain\Customer\Enums\CustomerStatus;
+use Illuminate\Validation\Rule;
+
+class UpdateCustomerRequest extends StoreCustomerRequest
+{
+    public function rules(): array
+    {
+        return [
+            ...parent::rules(),
+            'status' => ['sometimes', 'string', Rule::enum(CustomerStatus::class)],
+        ];
+    }
+}

@@ -5,6 +5,7 @@ namespace App\Application\Customer;
 use App\Application\Customer\Contracts\CustomerRepository;
 use App\Application\Customer\Exceptions\DuplicateCustomerDocument;
 use App\Domain\Customer\Customer;
+use App\Domain\Customer\Enums\CustomerStatus;
 use App\Domain\Customer\ValueObjects\Document;
 use App\Domain\Customer\ValueObjects\Email;
 use App\Domain\Customer\ValueObjects\Phone;
@@ -19,6 +20,7 @@ final readonly class CustomerDataFactory
         string $document,
         ?string $email = null,
         ?string $phone = null,
+        ?string $status = null,
     ): Customer {
         $normalizedDocument = new Document($document);
 
@@ -32,6 +34,7 @@ final readonly class CustomerDataFactory
             $normalizedDocument,
             $this->email($email),
             $this->phone($phone),
+            $status === null ? CustomerStatus::Active : CustomerStatus::fromInput($status),
         );
     }
 

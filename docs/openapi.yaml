@@ -165,6 +165,7 @@ paths:
     put:
       operationId: updateCustomer
       summary: Atualiza um cliente
+      description: Substitui os dados do cliente. O campo `status` ativa ou inativa o cliente; quando omitido, o status atual e mantido. Clientes inativos sao recusados pela Function de autenticacao.
       tags:
         - Customers
       security:
@@ -174,7 +175,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CustomerRequest'
+              $ref: '#/components/schemas/CustomerUpdateRequest'
       responses:
         '200':
           description: Cliente atualizado
@@ -1180,6 +1181,20 @@ components:
           pattern: '^\+?[0-9\s().-]+$'
           description: Telefone opcional; numeros brasileiros podem ser enviados com formatacao e sao armazenados em E.164.
           example: (11) 99876-5432
+    CustomerUpdateRequest:
+      allOf:
+        - $ref: '#/components/schemas/CustomerRequest'
+        - type: object
+          properties:
+            status:
+              $ref: '#/components/schemas/CustomerStatus'
+    CustomerStatus:
+      type: string
+      enum:
+        - active
+        - inactive
+      description: Situacao do cliente. Todo cliente novo e criado como `active`; somente a atualizacao altera o status.
+      example: active
     Customer:
       type: object
       required:
@@ -1189,6 +1204,7 @@ components:
         - document_type
         - email
         - phone
+        - status
       properties:
         id:
           type: integer
@@ -1217,6 +1233,8 @@ components:
           pattern: '^\+[1-9][0-9]{7,14}$'
           description: Telefone normalizado no formato E.164.
           example: '+5511998765432'
+        status:
+          $ref: '#/components/schemas/CustomerStatus'
     CustomerResponse:
       type: object
       required:
