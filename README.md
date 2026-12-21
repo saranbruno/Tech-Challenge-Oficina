@@ -269,6 +269,8 @@ Endpoints disponiveis:
 
 O refresh usa o proprio JWT anterior. Depois do prazo de acesso ele nao autentica rotas protegidas, mas pode ser enviado ao endpoint de refresh enquanto estiver dentro de `JWT_REFRESH_TTL`.
 
+As rotas `/api/client/*` usam outro token: o JWT RS256 do cliente, emitido pela Function de autenticacao a partir do CPF ou CNPJ. A aplicacao busca a chave publica no JWKS configurado em `CUSTOMER_JWT_JWKS_URL`, mantem o JWKS em cache, exige `iss` e `aud` iguais a `CUSTOMER_JWT_ISSUER` e `CUSTOMER_JWT_AUDIENCE`, resolve o cliente pelo `sub` e exige status `active`. Token ausente ou invalido e cliente inexistente ou inativo recebem a mesma resposta `401 invalid_token`; sem JWKS disponivel ou sem configuracao, a resposta e `503 authentication_unavailable`. O modelo completo esta em [`docs/fase-3/security.md`](docs/fase-3/security.md).
+
 ## Clientes
 
 O cadastro minimo possui `name` e `document`. Os campos `email` e `phone` sao opcionais e podem estar ambos ausentes; nao existe `notification_channel`. E-mails sao normalizados em letras minusculas, e telefones sao armazenados no formato internacional E.164, com `+55` aplicado a numeros brasileiros informados sem codigo do pais. Contatos nao identificam o cliente e podem se repetir; o documento permanece unico.
@@ -347,7 +349,7 @@ O webhook de decisao aplica `approved` de `awaiting_approval` para `in_execution
 
 A listagem administrativa funciona como fila operacional: retorna somente OS em `in_execution`, `awaiting_approval`, `in_diagnosis` e `received`, nessa prioridade e com as mais antigas primeiro dentro de cada status. OS finalizadas, entregues e canceladas continuam disponiveis no detalhamento e nao sao excluidas fisicamente.
 
-As operacoes administrativas exigem JWT. As operacoes do cliente usam documento e token de acompanhamento; o webhook usa HMAC. Rotas do ciclo da OS:
+As operacoes administrativas exigem o JWT administrativo. As operacoes do cliente exigem o JWT do cliente e atuam somente sobre as OS do proprio cliente; o webhook usa HMAC. Rotas do ciclo da OS:
 
 - `POST /api/admin/service-orders`
 - `GET /api/admin/service-orders`
@@ -359,14 +361,15 @@ As operacoes administrativas exigem JWT. As operacoes do cliente usam documento 
 - `POST /api/admin/service-orders/{serviceOrder}/additional-repairs`
 - `POST /api/admin/service-orders/{serviceOrder}/finalize`
 - `POST /api/admin/service-orders/{serviceOrder}/deliver`
-- `POST /api/client/service-orders/approve`
-- `POST /api/client/service-orders/status`
+- `GET /api/client/service-orders/{serviceOrder}`
+- `GET /api/client/service-orders/{serviceOrder}/status`
+- `POST /api/client/service-orders/{serviceOrder}/approve`
 - `POST /api/admin/service-orders/{serviceOrder}/cancel`
 - `POST /api/webhooks/service-orders/budget-decision`
 
-Na criacao, a API administrativa retorna uma unica vez um token aleatorio de 64 caracteres. Somente o hash desse token e persistido. O cliente acompanha a OS enviando o token e seu CPF ou CNPJ para `POST /api/client/service-orders/tracking`; combinacoes incorretas retornam 404 e a resposta nao expoe identificadores do cliente ou veiculo.
+O cliente acompanha a OS em `GET /api/client/service-orders/{serviceOrder}` com o JWT do cliente. Uma OS de outro cliente e uma OS inexistente recebem a mesma resposta 404, e a resposta nao expoe identificadores do cliente ou veiculo. Na Fase 3 o token de acompanhamento das fases anteriores deixou de ser aceito nas rotas do cliente; a criacao administrativa ainda o devolve uma unica vez, e somente o hash e persistido.
 
-A consulta dedicada de status administrativa exige JWT e a consulta dedicada do cliente exige documento mais token. Ambas retornam somente `service_order_id`, `status`, `status_label` e `last_transition_at`; o detalhamento completo permanece em endpoint separado.
+A consulta dedicada de status administrativa exige o JWT administrativo e a do cliente exige o JWT do cliente. Ambas retornam somente `service_order_id`, `status`, `status_label` e `last_transition_at`; o detalhamento completo permanece em endpoint separado.
 
 Reparos adicionais podem incluir novos servicos somente em `awaiting_approval`, preservando snapshots e recalculando o total. A aprovacao explicita inicia `in_execution` e consome o estoque associado de forma transacional. O cancelamento e permitido somente em `received`, `in_diagnosis` ou `awaiting_approval`.
 

@@ -20,17 +20,15 @@ final readonly class EloquentServiceOrderApproval implements ServiceOrderApprova
 {
     public function __construct(private ServiceOrderMapper $mapper) {}
 
-    public function approveForClient(
-        string $customerDocument,
-        string $trackingTokenHash,
+    public function approveForCustomer(
+        int $customerId,
+        int $serviceOrderId,
         DateTimeImmutable $occurredAt,
     ): ServiceOrder {
-        return DB::transaction(function () use ($customerDocument, $trackingTokenHash, $occurredAt): ServiceOrder {
+        return DB::transaction(function () use ($customerId, $serviceOrderId, $occurredAt): ServiceOrder {
             $model = ServiceOrderModel::query()
-                ->join('customers', 'customers.id', '=', 'service_orders.customer_id')
-                ->where('customers.document', $customerDocument)
-                ->where('service_orders.tracking_token_hash', $trackingTokenHash)
-                ->select('service_orders.*')
+                ->whereKey($serviceOrderId)
+                ->where('customer_id', $customerId)
                 ->lockForUpdate()
                 ->first();
 

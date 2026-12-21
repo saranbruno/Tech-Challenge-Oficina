@@ -9,7 +9,7 @@ Este documento justifica o banco gerenciado, descreve o modelo relacional implem
 | Integridade referencial | OS referenciam cliente, veículo, serviços e peças; nada pode apontar para registro inexistente | Chaves estrangeiras com `RESTRICT` nos cadastros e `CASCADE` somente na composição da própria OS |
 | Transações | A aprovação do orçamento baixa estoque, grava movimentações e muda o status da OS de uma vez | Transações ACID com bloqueio de linha (`SELECT ... FOR UPDATE`), já usadas pelo repositório Eloquent |
 | Regras no dado | Status válidos, documentos consistentes, estoque nunca negativo, valores monetários não negativos | Check constraints, unicidades e tipos verificados pelo próprio banco, independentemente da aplicação |
-| Consultas | Fila operacional priorizada, métricas por período e serviço, acompanhamento por documento e token | SQL com joins, `EXISTS`, índices parciais e compostos, `EXPLAIN ANALYZE` para comprovar o plano |
+| Consultas | Fila operacional priorizada, métricas por período e serviço, acompanhamento da OS pelo cliente | SQL com joins, `EXISTS`, índices parciais e compostos, `EXPLAIN ANALYZE` para comprovar o plano |
 | Continuidade | Fases 1 e 2 validadas em PostgreSQL 18 | Mesma engine e versão principal (18) no RDS; migrations e testes sem alteração de dialeto |
 | Operação | Equipe sem DBA, ambiente ligado sob demanda | Backups, patches, criptografia, TLS e senha mestre no Secrets Manager gerenciados pela AWS |
 | Custo | Créditos do plano Free | `db.t4g.micro` single-AZ a US$ 0,016 por hora |
@@ -195,7 +195,7 @@ Limitação conhecida: o CNPJ alfanumérico não é aceito pelo objeto de valor 
 | Q7 | Exclusão de veículo (checagem da FK) | 17,2 ms | 0,24 ms | `service_orders_vehicle_id_index` |
 | Q8 | Exclusão de serviço (checagem da FK) | 13,4 ms | 0,21 ms | `service_order_services_service_id_index` |
 | Q9 | Function: status do cliente pelo documento | 0,05 ms | 0,07 ms | Já atendida por `customers_document_unique`; nenhum índice novo |
-| Q10 | Acompanhamento por documento e token | 0,08 ms | 0,09 ms | Já atendida pelas unicidades de documento e de `tracking_token_hash` |
+| Q10 | Acompanhamento por documento e token (contrato das Fases 1 e 2, medido no Dia 5) | 0,08 ms | 0,09 ms | Já atendida pelas unicidades de documento e de `tracking_token_hash`; desde o Dia 6 o acompanhamento busca a OS pela chave primária e confere o `customer_id` do JWT |
 
 ### Índices criados
 

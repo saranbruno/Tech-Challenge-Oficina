@@ -9,5 +9,5 @@ interface ServiceOrderQuery
 {
     public function paginate(int $perPage): PaginatedResult;
 
-    public function findForClientOrFail(string $customerDocument, string $trackingTokenHash): ServiceOrder;
+    public function findForCustomerOrFail(int $customerId, int $serviceOrderId): ServiceOrder;
 }

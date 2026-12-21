@@ -6,12 +6,14 @@ use App\Application\Notification\Contracts\EmailNotificationSender;
 use App\Application\Notification\Contracts\SmsNotificationSender;
 use App\Infrastructure\Persistence\Eloquent\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\Auth\IssuesCustomerTokens;
 use Tests\Support\Notification\FakeEmailNotificationSender;
 use Tests\Support\Notification\FakeSmsNotificationSender;
 use Tests\TestCase;
 
 class CompleteServiceOrderFlowTest extends TestCase
 {
+    use IssuesCustomerTokens;
     use RefreshDatabase;
 
     public function test_complete_service_order_flow_uses_real_api_and_postgresql(): void
@@ -21,6 +23,7 @@ class CompleteServiceOrderFlowTest extends TestCase
         app()->instance(EmailNotificationSender::class, $emails);
         app()->instance(SmsNotificationSender::class, $sms);
 
+        $this->fakeCustomerJwks();
         $adminToken = $this->adminToken();
         $customerId = $this->withToken($adminToken)->postJson('/api/admin/customers', [
             'name' => 'Cliente Fluxo Completo',
@@ -56,12 +59,11 @@ class CompleteServiceOrderFlowTest extends TestCase
             ->assertJsonPath('data.status', 'received')
             ->assertJsonPath('data.total_amount', 20000);
         $serviceOrderId = $creation->json('data.id');
-        $trackingToken = $creation->json('data.tracking_token');
+        $customerToken = $this->customerToken($customerId);
 
-        $this->postJson('/api/client/service-orders/tracking', [
-            'customer_document' => '52998224725',
-            'tracking_token' => $trackingToken,
-        ])->assertOk()->assertJsonPath('data.status', 'received');
+        $this->withToken($customerToken)
+            ->getJson("/api/client/service-orders/{$serviceOrderId}")
+            ->assertOk()->assertJsonPath('data.status', 'received');
 
         $this->withToken($adminToken)
             ->postJson("/api/admin/service-orders/{$serviceOrderId}/diagnosis/start")
@@ -70,10 +72,9 @@ class CompleteServiceOrderFlowTest extends TestCase
             ->postJson("/api/admin/service-orders/{$serviceOrderId}/diagnosis/complete")
             ->assertOk()->assertJsonPath('data.status', 'awaiting_approval');
 
-        $this->postJson('/api/client/service-orders/approve', [
-            'customer_document' => '529.982.247-25',
-            'tracking_token' => $trackingToken,
-        ])->assertOk()->assertJsonPath('data.status', 'in_execution');
+        $this->withToken($customerToken)
+            ->postJson("/api/client/service-orders/{$serviceOrderId}/approve")
+            ->assertOk()->assertJsonPath('data.status', 'in_execution');
         $this->assertDatabaseHas('inventory_items', [
             'id' => $inventoryItemId,
             'quantity_available' => 3,
@@ -92,10 +93,9 @@ class CompleteServiceOrderFlowTest extends TestCase
             ->postJson("/api/admin/service-orders/{$serviceOrderId}/deliver")
             ->assertOk()->assertJsonPath('data.status', 'delivered');
 
-        $this->postJson('/api/client/service-orders/tracking', [
-            'customer_document' => '52998224725',
-            'tracking_token' => $trackingToken,
-        ])->assertOk()->assertJsonPath('data.status', 'delivered');
+        $this->withToken($customerToken)
+            ->getJson("/api/client/service-orders/{$serviceOrderId}")
+            ->assertOk()->assertJsonPath('data.status', 'delivered');
         $this->withToken($adminToken)
             ->getJson("/api/admin/service-orders/{$serviceOrderId}")
             ->assertOk()

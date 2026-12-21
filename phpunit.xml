@@ -35,6 +35,9 @@
         <env name="DB_PASSWORD" value="change_me"/>
         <env name="DB_URL" value=""/>
         <env name="JWT_SECRET" value="testing-jwt-secret-with-at-least-thirty-two-characters"/>
+        <env name="CUSTOMER_JWT_JWKS_URL" value="https://auth.oficina.test/.well-known/jwks.json"/>
+        <env name="CUSTOMER_JWT_ISSUER" value="https://auth.oficina.test"/>
+        <env name="CUSTOMER_JWT_AUDIENCE" value="tech-challenge-oficina-api"/>
         <env name="JWT_TTL" value="60"/>
         <env name="JWT_REFRESH_TTL" value="20160"/>
         <env name="MAIL_MAILER" value="array"/>

@@ -67,9 +67,9 @@ class ApiFoundationTest extends TestCase
             'api/admin/vehicles/{vehicle}',
             'api/admin/vehicles/{vehicle}',
             'api/admin/vehicles/{vehicle}',
-            'api/client/service-orders/approve',
-            'api/client/service-orders/status',
-            'api/client/service-orders/tracking',
+            'api/client/service-orders/{serviceOrder}',
+            'api/client/service-orders/{serviceOrder}/approve',
+            'api/client/service-orders/{serviceOrder}/status',
             'api/webhooks/service-orders/budget-decision',
         ], $apiRoutes);
     }

@@ -5,9 +5,10 @@ namespace App\Interfaces\Http\Controllers\ServiceOrder;
 use App\Application\ServiceOrder\ApproveClientServiceOrderBudget;
 use App\Application\ServiceOrder\TrackServiceOrder;
 use App\Application\ServiceOrder\TrackServiceOrderStatus;
-use App\Interfaces\Http\Requests\ServiceOrder\TrackServiceOrderRequest;
+use App\Interfaces\Http\Middleware\AuthenticateCustomerToken;
 use App\Interfaces\Http\Resources\ClientServiceOrderResource;
 use App\Interfaces\Http\Resources\ClientServiceOrderStatusResource;
+use Illuminate\Http\Request;
 
 class ClientServiceOrderController
 {
@@ -17,28 +18,33 @@ class ClientServiceOrderController
         private readonly TrackServiceOrderStatus $trackServiceOrderStatus,
     ) {}
 
-    public function show(TrackServiceOrderRequest $request): ClientServiceOrderResource
+    public function show(Request $request, int $serviceOrder): ClientServiceOrderResource
     {
         return new ClientServiceOrderResource($this->trackServiceOrder->execute(
-            $request->string('customer_document')->toString(),
-            $request->string('tracking_token')->toString(),
+            $this->customerId($request),
+            $serviceOrder,
         ));
     }
 
-    public function approve(TrackServiceOrderRequest $request): ClientServiceOrderResource
+    public function approve(Request $request, int $serviceOrder): ClientServiceOrderResource
     {
         return new ClientServiceOrderResource($this->approveClientServiceOrderBudget->execute(
-            $request->string('customer_document')->toString(),
-            $request->string('tracking_token')->toString(),
+            $this->customerId($request),
+            $serviceOrder,
             new \DateTimeImmutable,
         ));
     }
 
-    public function status(TrackServiceOrderRequest $request): ClientServiceOrderStatusResource
+    public function status(Request $request, int $serviceOrder): ClientServiceOrderStatusResource
     {
         return new ClientServiceOrderStatusResource($this->trackServiceOrderStatus->execute(
-            $request->string('customer_document')->toString(),
-            $request->string('tracking_token')->toString(),
+            $this->customerId($request),
+            $serviceOrder,
         ));
+    }
+
+    private function customerId(Request $request): int
+    {
+        return (int) $request->attributes->get(AuthenticateCustomerToken::CUSTOMER_ID_ATTRIBUTE);
     }
 }

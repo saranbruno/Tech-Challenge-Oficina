@@ -5,40 +5,49 @@ namespace Tests\Feature\Api;
 use App\Infrastructure\Persistence\Eloquent\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\Auth\IssuesCustomerTokens;
 use Tests\TestCase;
 
 class ClientTrackingAndApprovalFlowTest extends TestCase
 {
+    use IssuesCustomerTokens;
     use RefreshDatabase;
 
-    public function test_client_tracks_only_own_order_with_document_and_random_token(): void
+    protected function setUp(): void
     {
-        [$token, $orderId] = $this->createOrder();
+        parent::setUp();
 
-        $this->postJson('/api/client/service-orders/tracking', [
-            'customer_document' => '529.982.247-25',
-            'tracking_token' => $token,
-        ])->assertOk()
+        $this->fakeCustomerJwks();
+    }
+
+    public function test_client_tracks_only_own_order_with_customer_token(): void
+    {
+        [$customerId, $orderId, $adminToken] = $this->createOrder();
+        [$otherCustomerId] = $this->createOrder($adminToken, 'BRA2E19', '04252011000110');
+
+        $this->withToken($this->customerToken($customerId))
+            ->getJson("/api/client/service-orders/{$orderId}")
+            ->assertOk()
             ->assertJsonPath('data.service_order_id', $orderId)
             ->assertJsonPath('data.status', 'received')
             ->assertJsonMissingPath('data.customer_id')
             ->assertJsonMissingPath('data.vehicle_id')
             ->assertJsonMissingPath('data.tracking_token');
 
-        $this->postJson('/api/client/service-orders/tracking', [
-            'customer_document' => '52998224725',
-            'tracking_token' => str_repeat('a', 64),
-        ])->assertNotFound();
+        $foreign = $this->withToken($this->customerToken($otherCustomerId))
+            ->getJson("/api/client/service-orders/{$orderId}")
+            ->assertNotFound();
+        $missing = $this->withToken($this->customerToken($customerId))
+            ->getJson('/api/client/service-orders/999999')
+            ->assertNotFound();
 
-        $this->postJson('/api/client/service-orders/tracking', [
-            'customer_document' => '04252011000110',
-            'tracking_token' => $token,
-        ])->assertNotFound();
+        $this->assertSame($missing->json(), $foreign->json());
     }
 
     public function test_dedicated_status_queries_are_minimal_and_secure(): void
     {
-        [$token, $orderId, $adminToken] = $this->createOrder();
+        [$customerId, $orderId, $adminToken] = $this->createOrder();
+        [$otherCustomerId] = $this->createOrder($adminToken, 'BRA2E19', '04252011000110');
 
         $this->withToken($adminToken)
             ->getJson("/api/admin/service-orders/{$orderId}/status")
@@ -50,20 +59,19 @@ class ClientTrackingAndApprovalFlowTest extends TestCase
             ->assertJsonMissingPath('data.customer_id')
             ->assertJsonMissingPath('data.total_amount');
 
-        $this->postJson('/api/client/service-orders/status', [
-            'customer_document' => '529.982.247-25',
-            'tracking_token' => $token,
-        ])->assertOk()
+        $this->withToken($this->customerToken($customerId))
+            ->getJson("/api/client/service-orders/{$orderId}/status")
+            ->assertOk()
             ->assertJsonPath('data.service_order_id', $orderId)
             ->assertJsonPath('data.status', 'received')
             ->assertJsonPath('data.status_label', 'Recebida')
             ->assertJsonMissingPath('data.customer_id')
             ->assertJsonMissingPath('data.total_amount');
 
-        $this->postJson('/api/client/service-orders/status', [
-            'customer_document' => '529.982.247-25',
-            'tracking_token' => str_repeat('a', 64),
-        ])->assertNotFound();
+        $this->withToken($this->customerToken($otherCustomerId))
+            ->getJson("/api/client/service-orders/{$orderId}/status")
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'not_found');
     }
 
     public function test_dedicated_status_queries_support_all_service_order_states(): void
@@ -98,7 +106,7 @@ class ClientTrackingAndApprovalFlowTest extends TestCase
 
     public function test_additional_repairs_recalculate_budget_before_explicit_approval(): void
     {
-        [$trackingToken, $orderId, $adminToken] = $this->createOrder();
+        [$customerId, $orderId, $adminToken] = $this->createOrder();
         $additionalServiceId = $this->createService('Alinhamento', 8000);
 
         $this->withToken($adminToken)->postJson("/api/admin/service-orders/{$orderId}/diagnosis/start")->assertOk();
@@ -109,10 +117,8 @@ class ClientTrackingAndApprovalFlowTest extends TestCase
             ->assertJsonPath('data.status', 'awaiting_approval')
             ->assertJsonPath('data.total_amount', 31000);
 
-        $this->postJson('/api/client/service-orders/approve', [
-            'customer_document' => '52998224725',
-            'tracking_token' => $trackingToken,
-        ])
+        $this->withToken($this->customerToken($customerId))
+            ->postJson("/api/client/service-orders/{$orderId}/approve")
             ->assertOk()
             ->assertJsonPath('data.status', 'in_execution');
         $this->assertDatabaseHas('service_orders', ['id' => $orderId, 'status' => 'in_execution']);
@@ -122,10 +128,8 @@ class ClientTrackingAndApprovalFlowTest extends TestCase
             'unit_price_snapshot' => 8000,
         ]);
 
-        $this->postJson('/api/client/service-orders/approve', [
-            'customer_document' => '52998224725',
-            'tracking_token' => $trackingToken,
-        ])
+        $this->withToken($this->customerToken($customerId))
+            ->postJson("/api/client/service-orders/{$orderId}/approve")
             ->assertConflict()
             ->assertJsonPath('error.code', 'invalid_service_order_transition');
     }
@@ -138,13 +142,12 @@ class ClientTrackingAndApprovalFlowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'cancelled');
 
-        [$approvedTrackingToken, $approvedOrderId] = $this->createOrder($adminToken, 'BRA2E19', '04252011000110');
+        [$approvedCustomerId, $approvedOrderId] = $this->createOrder($adminToken, 'BRA2E19', '04252011000110');
         $this->withToken($adminToken)->postJson("/api/admin/service-orders/{$approvedOrderId}/diagnosis/start")->assertOk();
         $this->withToken($adminToken)->postJson("/api/admin/service-orders/{$approvedOrderId}/diagnosis/complete")->assertOk();
-        $this->postJson('/api/client/service-orders/approve', [
-            'customer_document' => '04252011000110',
-            'tracking_token' => $approvedTrackingToken,
-        ])->assertOk();
+        $this->withToken($this->customerToken($approvedCustomerId))
+            ->postJson("/api/client/service-orders/{$approvedOrderId}/approve")
+            ->assertOk();
         $this->withToken($adminToken)->postJson("/api/admin/service-orders/{$approvedOrderId}/cancel")
             ->assertConflict();
     }
@@ -179,7 +182,7 @@ class ClientTrackingAndApprovalFlowTest extends TestCase
             'inventory_items' => [],
         ])->assertCreated();
 
-        return [$response->json('data.tracking_token'), $response->json('data.id'), $adminToken];
+        return [$customerId, $response->json('data.id'), $adminToken];
     }
 
     private function adminToken(): string

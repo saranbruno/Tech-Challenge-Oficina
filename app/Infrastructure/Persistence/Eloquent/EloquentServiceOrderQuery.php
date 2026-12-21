@@ -32,13 +32,11 @@ final readonly class EloquentServiceOrderQuery implements ServiceOrderQuery
         );
     }
 
-    public function findForClientOrFail(string $customerDocument, string $trackingTokenHash): ServiceOrder
+    public function findForCustomerOrFail(int $customerId, int $serviceOrderId): ServiceOrder
     {
         $model = ServiceOrderModel::query()
-            ->join('customers', 'customers.id', '=', 'service_orders.customer_id')
-            ->where('customers.document', $customerDocument)
-            ->where('service_orders.tracking_token_hash', $trackingTokenHash)
-            ->select('service_orders.*')
+            ->whereKey($serviceOrderId)
+            ->where('customer_id', $customerId)
             ->first();
 
         if ($model === null) {

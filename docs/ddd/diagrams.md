@@ -53,7 +53,7 @@ flowchart LR
     Admin -->|serviços, peças, insumos e ajustes| Catalog
     Admin -->|criação, diagnóstico, finalização e entrega| Workshop
     Admin -->|consulta de duração| Reporting
-    Client -->|documento e token| Workshop
+    Client -->|JWT do cliente| Workshop
     Registration -->|cliente e veículo válidos| Workshop
     Catalog -->|preços e disponibilidade| Workshop
     Workshop -->|OS entregues e instantes| Reporting

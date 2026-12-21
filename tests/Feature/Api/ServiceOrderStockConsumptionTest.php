@@ -5,22 +5,29 @@ namespace Tests\Feature\Api;
 use App\Infrastructure\Persistence\Eloquent\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\Auth\IssuesCustomerTokens;
 use Tests\TestCase;
 
 class ServiceOrderStockConsumptionTest extends TestCase
 {
+    use IssuesCustomerTokens;
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->fakeCustomerJwks();
+    }
 
     public function test_approval_consumes_inventory_and_records_movements_once(): void
     {
-        [$trackingToken, $orderId, $adminToken, $partId, $supplyId] = $this->createOrder(5, 8, 2, 3);
+        [$customerId, $orderId, $adminToken, $partId, $supplyId] = $this->createOrder(5, 8, 2, 3);
 
         $this->prepareForApproval($adminToken, $orderId);
 
-        $this->postJson('/api/client/service-orders/approve', [
-            'customer_document' => '52998224725',
-            'tracking_token' => $trackingToken,
-        ])->assertOk()
+        $this->withToken($this->customerToken($customerId))
+            ->postJson("/api/client/service-orders/{$orderId}/approve")->assertOk()
             ->assertJsonPath('data.status', 'in_execution');
 
         $this->assertDatabaseHas('inventory_items', ['id' => $partId, 'quantity_available' => 3]);
@@ -43,10 +50,8 @@ class ServiceOrderStockConsumptionTest extends TestCase
             'quantity_after' => 5,
         ]);
 
-        $this->postJson('/api/client/service-orders/approve', [
-            'customer_document' => '52998224725',
-            'tracking_token' => $trackingToken,
-        ])->assertConflict()
+        $this->withToken($this->customerToken($customerId))
+            ->postJson("/api/client/service-orders/{$orderId}/approve")->assertConflict()
             ->assertJsonPath('error.code', 'invalid_service_order_transition');
 
         $this->assertDatabaseCount('stock_movements', 2);
@@ -56,14 +61,12 @@ class ServiceOrderStockConsumptionTest extends TestCase
 
     public function test_insufficient_stock_rolls_back_every_item_and_keeps_order_awaiting_approval(): void
     {
-        [$trackingToken, $orderId, $adminToken, $partId, $supplyId] = $this->createOrder(5, 2, 2, 3);
+        [$customerId, $orderId, $adminToken, $partId, $supplyId] = $this->createOrder(5, 2, 2, 3);
 
         $this->prepareForApproval($adminToken, $orderId);
 
-        $this->postJson('/api/client/service-orders/approve', [
-            'customer_document' => '52998224725',
-            'tracking_token' => $trackingToken,
-        ])->assertConflict()
+        $this->withToken($this->customerToken($customerId))
+            ->postJson("/api/client/service-orders/{$orderId}/approve")->assertConflict()
             ->assertJsonPath('error.code', 'insufficient_inventory_stock');
 
         $this->assertDatabaseHas('service_orders', [
@@ -128,7 +131,7 @@ class ServiceOrderStockConsumptionTest extends TestCase
         ])->assertCreated();
 
         return [
-            $response->json('data.tracking_token'),
+            $customerId,
             $response->json('data.id'),
             $adminToken,
             $partId,

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Application\Auth\Contracts\AdminTokenProvider;
+use App\Application\Auth\Contracts\CustomerTokenVerifier;
 use App\Application\Customer\Contracts\CustomerRepository;
 use App\Application\Inventory\Contracts\InventoryItemRepository;
 use App\Application\Notification\Contracts\EmailNotificationSender;
@@ -16,7 +17,11 @@ use App\Application\ServiceOrder\Contracts\ServiceOrderQuery;
 use App\Application\ServiceOrder\Contracts\ServiceOrderRepository;
 use App\Application\ServiceOrder\Contracts\ServiceOrderStatusQuery;
 use App\Application\Vehicle\Contracts\VehicleRepository;
+use App\Infrastructure\Auth\Jwks\HttpJwksKeySet;
+use App\Infrastructure\Auth\Jwks\RsaJwkConverter;
+use App\Infrastructure\Auth\JwksCustomerTokenVerifier;
 use App\Infrastructure\Auth\JwtAdminTokenProvider;
+use App\Infrastructure\Auth\LaravelClock;
 use App\Infrastructure\Notification\Email\LaravelEmailNotificationSender;
 use App\Infrastructure\Notification\LoggingNotificationFailureReporter;
 use App\Infrastructure\Notification\Sms\LoggingSmsNotificationSender;
@@ -30,14 +35,35 @@ use App\Infrastructure\Persistence\Eloquent\EloquentServiceOrderRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentServiceOrderStatusQuery;
 use App\Infrastructure\Persistence\Eloquent\EloquentServiceRepository;
 use App\Infrastructure\Persistence\Eloquent\EloquentVehicleRepository;
+use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Http\Client\Factory as Http;
 use Illuminate\Log\LogManager;
 use Illuminate\Support\ServiceProvider;
+use Psr\Log\LoggerInterface;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->app->bind(AdminTokenProvider::class, JwtAdminTokenProvider::class);
+        $this->app->bind(HttpJwksKeySet::class, fn (): HttpJwksKeySet => new HttpJwksKeySet(
+            $this->app->make(Cache::class),
+            $this->app->make(Http::class),
+            new RsaJwkConverter,
+            $this->app->make(LoggerInterface::class),
+            (string) config('services.customer_jwt.jwks_url'),
+            (int) config('services.customer_jwt.jwks_cache_ttl_seconds'),
+            (int) config('services.customer_jwt.jwks_refresh_interval_seconds'),
+            (int) config('services.customer_jwt.jwks_timeout_seconds'),
+        ));
+        $this->app->bind(CustomerTokenVerifier::class, fn (): CustomerTokenVerifier => new JwksCustomerTokenVerifier(
+            $this->app->make(HttpJwksKeySet::class),
+            new LaravelClock,
+            $this->app->make(LoggerInterface::class),
+            (string) config('services.customer_jwt.issuer'),
+            (string) config('services.customer_jwt.audience'),
+            (int) config('services.customer_jwt.leeway_seconds'),
+        ));
         $this->app->bind(CustomerRepository::class, EloquentCustomerRepository::class);
         $this->app->bind(InventoryItemRepository::class, EloquentInventoryItemRepository::class);
         $this->app->bind(EmailNotificationSender::class, LaravelEmailNotificationSender::class);

@@ -106,12 +106,12 @@ O webhook externo usa o comando `ProcessServiceOrderBudgetDecision` depois da va
 ```mermaid
 flowchart TB
     Client["Ator: Cliente"] --> Track["Comando: Acompanhar OS"]
-    Track --> Identity{"Política: documento normalizado e token pertencem à mesma OS?"}
-    Identity -->|não| Hidden["Erro: 404 sem revelar qual credencial falhou"]
+    Track --> Identity{"Política: JWT do cliente válido, cliente ativo e titular da OS?"}
+    Identity -->|não| Hidden["Erro: 401 genérico ou 404 sem revelar o motivo"]
     Identity -->|sim| ClientRead["Read model: status, veículo, composição, orçamento e aprovação"]
 
     Client --> Approve["Comando: Aprovar orçamento"]
-    Approve --> ApprovalIdentity{"Política: documento e token válidos?"}
+    Approve --> ApprovalIdentity{"Política: JWT do cliente válido, cliente ativo e titular da OS?"}
     ApprovalIdentity -->|não| Hidden
     ApprovalIdentity -->|sim| State{"Política: status é awaiting_approval?"}
     State -->|não| Transition["Erro: invalid_service_order_transition"]
@@ -223,7 +223,7 @@ Os provedores de e-mail e SMS são sistemas externos opcionais acionados após a
 | Disponibilidade antes da aprovação | A composição não reserva estoque; a disponibilidade definitiva é verificada transacionalmente na aprovação. |
 | Acompanhamento em tempo real | Não há canal push; cada consulta REST lê o estado persistido mais recente. |
 | Cadastro de veículo durante a OS | O endpoint de criação exige um Veículo previamente cadastrado e pertencente ao Cliente. |
-| Autorização do cliente | Documento e token protegem consulta e aprovação; não existe conta ou sessão de cliente. |
+| Autorização do cliente | Desde a Fase 3, o JWT do cliente emitido pela Function de autenticação protege consulta e aprovação; não existe senha nem sessão de cliente. |
 | Edição de movimentações e status | Não existem operações genéricas; mudanças ocorrem somente por comandos explícitos. |
 
 Esses pontos documentam limites confirmados e não representam funcionalidades pendentes para o MVP atual.

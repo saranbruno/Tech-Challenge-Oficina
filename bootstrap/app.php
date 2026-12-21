@@ -1,6 +1,8 @@
 <?php
 
+use App\Application\Auth\Exceptions\CustomerTokenVerificationUnavailable;
 use App\Application\Auth\Exceptions\InvalidCredentials;
+use App\Application\Auth\Exceptions\InvalidCustomerToken;
 use App\Application\Auth\Exceptions\InvalidRefreshToken;
 use App\Application\Customer\Exceptions\DuplicateCustomerDocument;
 use App\Application\Inventory\Exceptions\InventoryItemHasMovements;
@@ -35,6 +37,11 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {})
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontReport([
+            InvalidCustomerToken::class,
+            CustomerTokenVerificationUnavailable::class,
+        ]);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );
@@ -77,6 +84,22 @@ return Application::configure(basePath: dirname(__DIR__))
                 'invalid_token',
                 'Token ausente, invalido ou fora da janela de renovacao.',
                 401,
+            );
+        });
+
+        $exceptions->render(function (InvalidCustomerToken $exception, Request $request) {
+            return ApiErrorResponse::make(
+                'invalid_token',
+                'Token do cliente ausente ou invalido.',
+                401,
+            )->withHeaders(['WWW-Authenticate' => 'Bearer']);
+        });
+
+        $exceptions->render(function (CustomerTokenVerificationUnavailable $exception, Request $request) {
+            return ApiErrorResponse::make(
+                'authentication_unavailable',
+                'Autenticacao do cliente temporariamente indisponivel.',
+                503,
             );
         });
 

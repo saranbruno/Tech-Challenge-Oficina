@@ -62,15 +62,21 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 - F3-AUTH-04 parcial: `customers.status` implementado com check constraint, padrão `active`, alteração pelo `PUT` e exibição na resposta; role `tc_oficina_auth_<ambiente>` somente leitura definida. A consulta da Function entra no Dia 7.
 - F3-DB-01, F3-DB-02 e F3-DB-03 concluídos: RFC-004, `docs/fase-3/database.md` com justificativa, ER em Mermaid, relacionamentos, constraints da auditoria e `EXPLAIN ANALYZE` antes e depois sobre volume reproduzível; aplicação validada com `DB_SCHEMA=homolog` e a role de privilégio mínimo.
 
+## Situação após o Dia 6
+
+- F3-AUTH-02 parcial: as rotas `/api/client/*` exigem o JWT RS256 do cliente na aplicação (middleware `AuthenticateCustomerToken`), resolvem o cliente pelo `sub`, exigem `status = active` e atuam somente sobre as OS do próprio cliente, com 404 idêntico para OS de terceiros e inexistentes. Os contratos passaram a `GET /api/client/service-orders/{serviceOrder}`, `GET .../{serviceOrder}/status` e `POST .../{serviceOrder}/approve`. Falta o JWT Authorizer do API Gateway (Dia 8) e a validação na AWS (Dia 10).
+- F3-AUTH-05 parcial: a aplicação valida assinatura RS256 pelo JWKS (`kid`), `iss`, `aud`, `exp`, `nbf` e `iat`, recusa `alg: none`, HS256 e chave desconhecida, mantém o JWKS em cache com renovação limitada para rotação e falha fechada com 503. A emissão pela Function é o Dia 7.
+- `docs/fase-3/security.md` publicado com o modelo de autenticação; OpenAPI com o esquema `customerJwt`.
+
 ## Autenticação e API Gateway
 
 | ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | F3-AUTH-01 | API Gateway controla e roteia o tráfego da aplicação e da Function. | K8S | Inexistente; acesso direto ao Service no Kind. | HTTP API por ambiente, VPC Link, NLB interno, throttling e access logs JSON. | Rotas e authorizer conferidos na AWS; chamadas pela URL pública do Gateway. | 8, 10 | Pendente |
-| F3-AUTH-02 | Rotas sensíveis protegidas com autenticação via CPF. | APP, K8S | Rotas do cliente usam documento e token de acompanhamento. | JWT Authorizer em `/api/client/*` e revalidação na aplicação; cliente só acessa as próprias OS. | 401 sem token no Gateway e na aplicação; 404 para OS de terceiros; sucesso com token válido. | 6, 8, 10 | Pendente |
+| F3-AUTH-02 | Rotas sensíveis protegidas com autenticação via CPF. | APP, K8S | Rotas do cliente usam documento e token de acompanhamento. | JWT Authorizer em `/api/client/*` e revalidação na aplicação; cliente só acessa as próprias OS. | 401 sem token no Gateway e na aplicação; 404 para OS de terceiros; sucesso com token válido. | 6, 8, 10 | Parcial |
 | F3-AUTH-03 | A Function valida o CPF do cliente. | LAMBDA | Inexistente. | Validação de dígitos verificadores de CPF e também de CNPJ, por decisão do usuário. | Testes unitários de válidos, inválidos e formatos. | 7 | Pendente |
 | F3-AUTH-04 | A Function consulta a existência e o status do cliente na base de dados. | LAMBDA, APP, DB | `customers` sem status. | Coluna `customers.status` (`active`/`inactive`); consulta somente leitura com role dedicada. | Teste de integração em PostgreSQL; cliente inativo e inexistente recebem a mesma resposta genérica. | 4, 5, 7, 10 | Parcial |
-| F3-AUTH-05 | A Function gera e devolve um JWT válido para as APIs protegidas. | LAMBDA, APP | JWT existe apenas para administradores. | JWT RS256 com `iss`, `aud`, `sub`, `exp`, `jti` e `kid`; JWKS público. | Token aceito pelo Gateway e pela aplicação; token adulterado, expirado ou de outro ambiente rejeitado. | 6, 7, 10 | Pendente |
+| F3-AUTH-05 | A Function gera e devolve um JWT válido para as APIs protegidas. | LAMBDA, APP | JWT existe apenas para administradores. | JWT RS256 com `iss`, `aud`, `sub`, `exp`, `jti` e `kid`; JWKS público. | Token aceito pelo Gateway e pela aplicação; token adulterado, expirado ou de outro ambiente rejeitado. | 6, 7, 10 | Parcial |
 
 ## Repositórios e CI/CD
 

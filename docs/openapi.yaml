@@ -23,7 +23,7 @@ tags:
   - name: Service Orders
     description: Criacao, ciclo de vida e monitoramento administrativo das Ordens de Servico.
   - name: Client Service Orders
-    description: Acompanhamento e aprovacao seguros pelo cliente.
+    description: Acompanhamento e aprovacao pelo cliente autenticado com o JWT emitido a partir do CPF ou CNPJ.
   - name: Webhooks
     description: Recepcao segura de decisoes externas de orcamento.
 paths:
@@ -890,19 +890,17 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
-  /client/service-orders/tracking:
-    post:
-      operationId: trackClientServiceOrder
-      summary: Consulta uma OS com documento do cliente e token aleatorio
+  /client/service-orders/{serviceOrder}:
+    parameters:
+      - $ref: '#/components/parameters/ServiceOrderId'
+    get:
+      operationId: getClientServiceOrder
+      summary: Consulta uma OS do cliente autenticado
+      description: O cliente e identificado pelo `sub` do JWT emitido pela Function de autenticacao. Somente OS do proprio cliente sao retornadas; OS de outro cliente e OS inexistente recebem a mesma resposta 404.
       tags:
         - Client Service Orders
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TrackServiceOrderRequest'
+      security:
+        - customerJwt: []
       responses:
         '200':
           description: Acompanhamento da Ordem de Servico
@@ -910,23 +908,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClientServiceOrderResponse'
+        '401':
+          $ref: '#/components/responses/InvalidCustomerToken'
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-  /client/service-orders/status:
-    post:
-      operationId: trackClientServiceOrderStatus
-      summary: Consulta somente o status da OS com documento e token
+        '503':
+          $ref: '#/components/responses/CustomerAuthenticationUnavailable'
+  /client/service-orders/{serviceOrder}/status:
+    parameters:
+      - $ref: '#/components/parameters/ServiceOrderId'
+    get:
+      operationId: getClientServiceOrderStatus
+      summary: Consulta somente o status de uma OS do cliente autenticado
       tags:
         - Client Service Orders
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TrackServiceOrderRequest'
+      security:
+        - customerJwt: []
       responses:
         '200':
           description: Status atual da Ordem de Servico
@@ -934,24 +931,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ServiceOrderStatusResponse'
+        '401':
+          $ref: '#/components/responses/InvalidCustomerToken'
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-  /client/service-orders/approve:
+        '503':
+          $ref: '#/components/responses/CustomerAuthenticationUnavailable'
+  /client/service-orders/{serviceOrder}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ServiceOrderId'
     post:
       operationId: approveClientServiceOrderBudget
-      summary: Aprova o orcamento com documento e token da OS
-      description: Bloqueia a OS e os itens de estoque, valida todos os saldos e realiza a baixa com historico na mesma transacao que inicia a execucao. Estoque insuficiente ou aprovacao repetida retorna conflito sem alteracao parcial.
+      summary: Aprova o orcamento de uma OS do cliente autenticado
+      description: Bloqueia a OS e os itens de estoque, valida todos os saldos e realiza a baixa com historico na mesma transacao que inicia a execucao. Estoque insuficiente ou aprovacao repetida retorna conflito sem alteracao parcial. OS de outro cliente recebe 404 sem alteracao.
       tags:
         - Client Service Orders
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TrackServiceOrderRequest'
+      security:
+        - customerJwt: []
       responses:
         '200':
           description: Orcamento aprovado e execucao iniciada
@@ -959,12 +955,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClientServiceOrderResponse'
+        '401':
+          $ref: '#/components/responses/InvalidCustomerToken'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/CustomerAuthenticationUnavailable'
   /webhooks/service-orders/budget-decision:
     post:
       operationId: receiveServiceOrderBudgetDecision
@@ -1047,6 +1045,12 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: JWT administrativo HS256 obtido em /admin/auth/login.
+    customerJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT RS256 do cliente emitido pela Function de autenticacao a partir do CPF ou CNPJ. A aplicacao valida assinatura pela chave publica do JWKS (`kid`), algoritmo RS256, `iss`, `aud`, `exp`, `nbf` e `iat`, resolve o cliente pelo `sub` e exige status `active`.
   responses:
     Unauthorized:
       description: Credenciais ou token invalidos
@@ -1058,6 +1062,31 @@ components:
             error:
               code: unauthenticated
               message: Autenticacao necessaria.
+    InvalidCustomerToken:
+      description: Token do cliente ausente, invalido, expirado ou de cliente inexistente ou inativo; a resposta e a mesma em todos os casos
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: invalid_token
+              message: Token do cliente ausente ou invalido.
+    CustomerAuthenticationUnavailable:
+      description: JWKS do emissor indisponivel ou validacao do cliente nao configurada
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: authentication_unavailable
+              message: Autenticacao do cliente temporariamente indisponivel.
     ValidationError:
       description: Dados de entrada invalidos
       content:
@@ -1620,20 +1649,6 @@ components:
           minItems: 1
           items:
             $ref: '#/components/schemas/RequestedService'
-    TrackServiceOrderRequest:
-      type: object
-      required:
-        - customer_document
-        - tracking_token
-      properties:
-        customer_document:
-          type: string
-          example: 529.982.247-25
-        tracking_token:
-          type: string
-          minLength: 64
-          maxLength: 64
-          example: 8f394ce8b625d4ed85ad7b3f3e70de5b22d48c3c7e607641e716b9e24a9f912d
     BudgetDecisionWebhookRequest:
       type: object
       additionalProperties: false
@@ -1774,7 +1789,7 @@ components:
           type:
             - string
             - 'null'
-          description: Retornado somente na criacao administrativa.
+          description: Retornado somente na criacao administrativa. Desde a Fase 3 as rotas do cliente usam o JWT do cliente e nao aceitam este token.
         services:
           type: array
           items:

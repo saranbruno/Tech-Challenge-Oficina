@@ -8,5 +8,5 @@ interface ServiceOrderStatusQuery
 {
     public function findOrFail(int $serviceOrderId): ServiceOrderStatusData;
 
-    public function findForClientOrFail(string $customerDocument, string $trackingTokenHash): ServiceOrderStatusData;
+    public function findForCustomerOrFail(int $customerId, int $serviceOrderId): ServiceOrderStatusData;
 }

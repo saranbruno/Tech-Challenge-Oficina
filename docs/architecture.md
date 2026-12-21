@@ -143,7 +143,7 @@ As consultas de status usam `ServiceOrderStatusQuery` e `ServiceOrderStatusData`
 As rotas da API possuem o prefixo global `/api`.
 
 - `routes/api/admin.php`: rotas administrativas protegidas por JWT.
-- `routes/api/client.php`: rotas de acompanhamento e aprovacao protegidas por documento e token da OS.
+- `routes/api/client.php`: rotas de acompanhamento e aprovacao protegidas pelo JWT RS256 do cliente (Fase 3), restritas as OS do proprio cliente.
 - `routes/api/webhooks.php`: rota externa de decisao de orcamento protegida por HMAC-SHA256.
 
 Os arquivos estao carregados e agrupados sob `/api/admin` e `/api/client`. Somente funcionalidades concluidas publicam endpoints.

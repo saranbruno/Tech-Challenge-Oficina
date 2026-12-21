@@ -7,9 +7,9 @@ use DateTimeImmutable;
 
 interface ServiceOrderApproval
 {
-    public function approveForClient(
-        string $customerDocument,
-        string $trackingTokenHash,
+    public function approveForCustomer(
+        int $customerId,
+        int $serviceOrderId,
         DateTimeImmutable $occurredAt,
     ): ServiceOrder;
 }
