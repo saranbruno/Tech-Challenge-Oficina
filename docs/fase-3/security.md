@@ -1,6 +1,6 @@
 # Segurança — Fase 3
 
-Este documento descreve o modelo de autenticação e autorização da aplicação na Fase 3. Ele é atualizado a cada etapa; a Function de autenticação (Dia 7) e o JWT Authorizer do API Gateway (Dia 8) ainda não estão implementados.
+Este documento descreve o modelo de autenticação e autorização da aplicação na Fase 3. Ele é atualizado a cada etapa. A Function de autenticação está implementada e testada no repositório `tech-challenge-oficina-lambda-auth` (Dia 7), ainda sem deploy na AWS (Dia 10); o JWT Authorizer do API Gateway é o Dia 8. A estratégia completa está na RFC-005.
 
 ## Mecanismos por superfície
 
@@ -34,7 +34,7 @@ sequenceDiagram
     App-->>Cliente: 200 com a OS, 401 genérico ou 404
 ```
 
-A Function e o JWKS entram nos Dias 7 e 8; o diagrama mostra o contrato que a aplicação já valida. Nos testes, um par de chaves RSA gerado no processo assina os tokens e o JWKS é servido por `Http::fake`.
+A Function publica o JWKS em `/.well-known/jwks.json` e a descoberta OpenID em `/.well-known/openid-configuration`; na AWS elas ficam atrás do API Gateway do ambiente (Dias 8 e 10). Nos testes, um par de chaves RSA gerado no processo assina os tokens e o JWKS é servido por `Http::fake`.
 
 ## Validação do JWT do cliente na aplicação
 
@@ -109,9 +109,21 @@ Nenhum token, documento ou chave é registrado:
 | Indisponibilidade ou troca do JWKS | Cache, nova busca limitada para `kid` novo e falha fechada com 503 |
 | Vazamento por logs | Tokens e documentos não são registrados |
 
+## Function de autenticação
+
+Implementada no Dia 7 (`tech-challenge-oficina-lambda-auth`, Node.js 22, `pg` e `jose`):
+
+- `POST /auth` com `{"document": "..."}`: valida CPF ou CNPJ com dígitos verificadores, consulta `id` e `status` em `customers` com a role somente leitura do ambiente e TLS `verify-full`, e devolve `{"access_token", "token_type": "Bearer", "expires_in"}`;
+- documento inválido, cliente inexistente e inativo recebem `401 invalid_credentials` idêntico; corpo malformado recebe `400 invalid_request`; falha de segredo, chave ou banco recebe `503 authentication_unavailable`;
+- token RS256 com `kid`, `iss`, `aud`, `sub`, `iat`, `exp` (15 minutos por padrão) e `jti`; chave RSA de pelo menos 2048 bits lida do Secrets Manager, com chaves públicas aposentadas publicadas no JWKS durante a rotação;
+- segredos em cache por 5 minutos, invalidados quando o banco recusa a credencial; uma conexão reaproveitada entre invocações;
+- logs JSON com `correlation_id` (o `requestId` do Gateway) e documento mascarado (`*********25`); token, senha e chave nunca são registrados.
+
+Teste cruzado em 2026-12-22: um token emitido pela Function local (emulador do runtime Lambda) foi aceito pelo `JwksCustomerTokenVerifier` da aplicação com o JWKS publicado pela Function, devolvendo o `sub` do cliente; o mesmo token com o payload adulterado e com audiência diferente foi recusado com `InvalidCustomerToken`.
+
 ## Limitações conhecidas
 
-- Não há revogação individual de token: um token continua válido até `exp` enquanto o cliente estiver ativo. O prazo curto é definido na Function (Dia 7).
+- Não há revogação individual de token: um token continua válido até `exp` enquanto o cliente estiver ativo. O prazo padrão da Function é de 15 minutos (`JWT_TTL_SECONDS`).
 - A rota de autenticação e o throttling ficam no API Gateway (Dia 8).
 
 ## Evidências

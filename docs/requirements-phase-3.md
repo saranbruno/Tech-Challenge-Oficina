@@ -69,13 +69,22 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 - `docs/fase-3/security.md` publicado com o modelo de autenticação; OpenAPI com o esquema `customerJwt`.
 - Token de acompanhamento removido em 2026-12-22 por decisão do usuário (geração, campo `tracking_token` da criação administrativa e coluna `tracking_token_hash`, por migration).
 
+## Situação após o Dia 7
+
+- F3-AUTH-03 concluído: a Function valida CPF e CNPJ com dígitos verificadores, pontuação aceita e dígitos repetidos recusados (testes unitários de válidos, inválidos e formatos).
+- F3-AUTH-04 parcial: consulta parametrizada de `id` e `status` com role somente leitura, `search_path` do segredo e conexão reaproveitada, testada em PostgreSQL 18.4 (inclusive recusa de escrita e senha errada); inválido, inexistente e inativo recebem resposta idêntica. Falta a execução na AWS (Dia 10).
+- F3-AUTH-05 parcial: JWT RS256 com `iss`, `aud`, `sub`, `iat`, `exp`, `jti` e `kid`, JWKS e descoberta OpenID; token da Function aceito pelo verificador da aplicação no teste cruzado, e recusado quando adulterado ou com audiência diferente. Falta o Gateway (Dias 8 e 10).
+- F3-INF-02 parcial: código, testes, Dockerfile e CI da Function; publicação pelo pipeline no Dia 10.
+- F3-DOC-03 parcial: RFC-005 publicada (estratégia de autenticação).
+- F3-ENT-02 parcial: Dockerfile da Function com estágios de teste e de execução no runtime Lambda.
+
 ## Autenticação e API Gateway
 
 | ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | F3-AUTH-01 | API Gateway controla e roteia o tráfego da aplicação e da Function. | K8S | Inexistente; acesso direto ao Service no Kind. | HTTP API por ambiente, VPC Link, NLB interno, throttling e access logs JSON. | Rotas e authorizer conferidos na AWS; chamadas pela URL pública do Gateway. | 8, 10 | Pendente |
 | F3-AUTH-02 | Rotas sensíveis protegidas com autenticação via CPF. | APP, K8S | Rotas do cliente usam documento e token de acompanhamento. | JWT Authorizer em `/api/client/*` e revalidação na aplicação; cliente só acessa as próprias OS. | 401 sem token no Gateway e na aplicação; 404 para OS de terceiros; sucesso com token válido. | 6, 8, 10 | Parcial |
-| F3-AUTH-03 | A Function valida o CPF do cliente. | LAMBDA | Inexistente. | Validação de dígitos verificadores de CPF e também de CNPJ, por decisão do usuário. | Testes unitários de válidos, inválidos e formatos. | 7 | Pendente |
+| F3-AUTH-03 | A Function valida o CPF do cliente. | LAMBDA | Inexistente. | Validação de dígitos verificadores de CPF e também de CNPJ, por decisão do usuário. | Testes unitários de válidos, inválidos e formatos. | 7 | Concluído |
 | F3-AUTH-04 | A Function consulta a existência e o status do cliente na base de dados. | LAMBDA, APP, DB | `customers` sem status. | Coluna `customers.status` (`active`/`inactive`); consulta somente leitura com role dedicada. | Teste de integração em PostgreSQL; cliente inativo e inexistente recebem a mesma resposta genérica. | 4, 5, 7, 10 | Parcial |
 | F3-AUTH-05 | A Function gera e devolve um JWT válido para as APIs protegidas. | LAMBDA, APP | JWT existe apenas para administradores. | JWT RS256 com `iss`, `aud`, `sub`, `exp`, `jti` e `kid`; JWKS público. | Token aceito pelo Gateway e pela aplicação; token adulterado, expirado ou de outro ambiente rejeitado. | 6, 7, 10 | Parcial |
 
@@ -94,7 +103,7 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 | ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | F3-INF-01 | API Gateway para controle e roteamento. | K8S | Inexistente. | AWS API Gateway HTTP API. | Ver F3-AUTH-01. | 8 | Pendente |
-| F3-INF-02 | Function Serverless para autenticação. | LAMBDA | Inexistente. | AWS Lambda Node.js 22 por ambiente, em subnets privadas. | Função publicada pelo pipeline e invocada pelo Gateway. | 7, 10 | Pendente |
+| F3-INF-02 | Function Serverless para autenticação. | LAMBDA | Inexistente. | AWS Lambda Node.js 22 por ambiente, em subnets privadas. | Função publicada pelo pipeline e invocada pelo Gateway. | 7, 10 | Parcial |
 | F3-INF-03 | Banco de dados gerenciado. | DB | PostgreSQL em StatefulSet no Kind. | Amazon RDS for PostgreSQL privado e criptografado, com schemas por ambiente. | Instância ativa, sem acesso público, conectada pela aplicação e pela Function. | 4 | Parcial |
 | F3-INF-04 | Cluster Kubernetes com escalabilidade. | K8S, APP | HPA por CPU e memória no Kind. | Amazon EKS com node group, Cluster Autoscaler e HPA por CPU e memória. | Escala de pods e de nós observada sob carga. | 3, 9, 13 | Parcial |
 | F3-INF-05 | Terraform para provisionamento. | K8S, DB, LAMBDA | Terraform do Kind e do PostgreSQL no Kubernetes. | Terraform com state remoto em S3 e execução pelos pipelines. | `plan` e `apply` nos pipelines; state remoto com lock. | 2, 3, 4, 8, 10, 12, 13 | Parcial |
