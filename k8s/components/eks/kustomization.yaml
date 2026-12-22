@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - service-account.yaml
+  - secret-store.yaml
+patches:
+  - path: configmap-patch.yaml
+  - path: deployment-patch.yaml
+  - path: migration-job-patch.yaml
+  - target:
+      kind: Deployment
+      name: oficina-api
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/containers/0/env
+  - target:
+      kind: Job
+      name: oficina-migrations
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/containers/0/env

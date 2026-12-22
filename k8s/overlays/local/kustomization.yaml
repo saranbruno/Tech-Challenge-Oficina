@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: oficina
 resources:
   - ../../base
+  - namespace.yaml
   - mailpit.yaml
 patches:
   - path: configmap-patch.yaml
@@ -11,7 +12,6 @@ images:
     newTag: fase-2
 secretGenerator:
   - name: oficina-secrets
-    behavior: replace
     literals:
       - APP_KEY=base64:bG9jYWwtYXBwLWtleS1ub3Qtc2VjcmV0
       - DB_USERNAME=oficina

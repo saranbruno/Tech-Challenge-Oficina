@@ -1,0 +1,13 @@
+apiVersion: elbv2.k8s.aws/v1beta1
+kind: TargetGroupBinding
+metadata:
+  name: oficina-api
+  labels:
+    app.kubernetes.io/name: tech-challenge-oficina
+    app.kubernetes.io/component: api
+spec:
+  serviceRef:
+    name: oficina-api
+    port: 8000
+  targetGroupName: tc-oficina-homolog-app
+  targetType: ip

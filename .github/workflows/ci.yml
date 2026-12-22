@@ -2,10 +2,9 @@ name: Integracao continua
 
 on:
   pull_request:
-  push:
     branches:
-      - fase-2
       - main
+      - staging
   workflow_call:
 
 permissions:
@@ -127,8 +126,11 @@ jobs:
       - name: Validar manifestos Kubernetes
         run: |
           set -o pipefail
-          kubectl kustomize k8s/overlays/local | kubeconform -strict -summary -kubernetes-version 1.35.0
-          kubectl kustomize k8s/overlays/ci | kubeconform -strict -summary -kubernetes-version 1.35.0
+          for overlay in local ci homolog production; do
+            kubectl kustomize "k8s/overlays/$overlay" | kubeconform -strict -summary -kubernetes-version 1.35.0 \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          done
 
       - name: Construir imagem sem publicar
         uses: docker/build-push-action@v7

@@ -1,41 +1,23 @@
-name: Entrega continua no Kind
+name: Validacao no Kind
 
 on:
-  push:
+  pull_request:
     branches:
-      - fase-2
+      - main
+      - staging
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: read
 
 concurrency:
-  group: cd-kind-${{ github.ref }}
-  cancel-in-progress: false
+  group: kind-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  validate:
-    name: Validar antes do deploy
-    uses: ./.github/workflows/ci.yml
-    permissions:
-      contents: read
-
-  publish:
-    name: Publicar imagem
-    needs: validate
-    uses: ./.github/workflows/publish-image.yml
-    permissions:
-      contents: read
-      packages: write
-
   deploy:
     name: Implantar e validar no Kind
-    needs: publish
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      packages: read
     env:
       TF_IN_AUTOMATION: "true"
     steps:
@@ -75,9 +57,18 @@ jobs:
           terraform -chdir=infra/environments/ci apply -auto-approve -input=false -no-color -var "kubeconfig_path=$KUBECONFIG"
           kubectl --kubeconfig "$KUBECONFIG" --context kind-tech-challenge-terraform-ci -n oficina rollout status statefulset/postgres --timeout=300s
 
-      - name: Renderizar configuracao efemera com imagem SHA
-        env:
-          IMAGE_NAME: ghcr.io/saranbruno/tech-challenge-oficina
+      - name: Construir imagem local
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          load: true
+          tags: tech-challenge-oficina:${{ github.sha }}
+
+      - name: Carregar imagem no Kind
+        run: kind load docker-image "tech-challenge-oficina:$GITHUB_SHA" --name tech-challenge-terraform-ci
+
+      - name: Renderizar configuracao efemera com imagem local
         run: |
           render="$RUNNER_TEMP/render"
           mkdir -p "$render"
@@ -90,7 +81,8 @@ jobs:
           expected = 'newTag: fase-2'
           if source.count(expected) != 1:
               raise SystemExit('Tag base da imagem nao encontrada de forma unica.')
-          open(path, 'w').write(source.replace(expected, 'newTag: ' + os.environ['GITHUB_SHA']))
+          source = source.replace(expected, 'newName: tech-challenge-oficina\n    newTag: ' + os.environ['GITHUB_SHA'])
+          open(path, 'w').write(source)
           PY
           mkdir -p "$render/overlay"
           umask 077

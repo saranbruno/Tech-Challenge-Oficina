@@ -1,0 +1,271 @@
+name: Entrega continua no EKS
+
+on:
+  push:
+    branches:
+      - staging
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-2
+  CLUSTER_NAME: tc-oficina
+  ECR_REPOSITORY: tech-challenge-oficina
+  ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'production' || 'homolog' }}
+
+jobs:
+  validate:
+    name: Validar antes do deploy
+    if: github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  image:
+    name: Publicar ou promover imagem
+    needs: validate
+    runs-on: ubuntu-24.04
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'homolog' }}
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      image: ${{ steps.result.outputs.image }}
+      tag: ${{ steps.result.outputs.tag }}
+    steps:
+      - name: Obter codigo
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+
+      - name: Assumir role da entrega por OIDC
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: app-image-${{ github.run_id }}
+
+      - name: Autenticar no ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Escolher a tag
+        id: choose
+        run: |
+          tag="$GITHUB_SHA"
+          origin="build"
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && source_sha="$(git rev-parse --verify --quiet HEAD^2)"; then
+            if aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$source_sha" >/dev/null 2>&1; then
+              tag="$source_sha"
+              origin="promocao"
+            fi
+          fi
+          if [ "$origin" = "build" ] && aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$tag" >/dev/null 2>&1; then
+            origin="existente"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "origin=$origin" >> "$GITHUB_OUTPUT"
+
+      - name: Preparar Buildx
+        if: steps.choose.outputs.origin == 'build'
+        uses: docker/setup-buildx-action@v4
+
+      - name: Construir e publicar no ECR
+        if: steps.choose.outputs.origin == 'build'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          provenance: false
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ steps.choose.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.choose.outputs.tag }}
+            org.opencontainers.image.version=${{ steps.choose.outputs.tag }}
+
+      - name: Aguardar o scan do ECR
+        run: |
+          tag="${{ steps.choose.outputs.tag }}"
+          aws ecr wait image-scan-complete --repository-name "$ECR_REPOSITORY" --image-id imageTag="$tag" || true
+          aws ecr describe-image-scan-findings --repository-name "$ECR_REPOSITORY" --image-id imageTag="$tag" \
+            --query 'imageScanFindings.findingSeverityCounts' --output json > "$RUNNER_TEMP/scan.json" || echo '{}' > "$RUNNER_TEMP/scan.json"
+          {
+            echo "### Imagem"
+            echo
+            echo "- tag: \`$tag\` (${{ steps.choose.outputs.origin }})"
+            echo "- achados do scan do ECR por severidade: \`$(tr -d ' \n' < "$RUNNER_TEMP/scan.json")\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Registrar resultado
+        id: result
+        run: |
+          echo "tag=${{ steps.choose.outputs.tag }}" >> "$GITHUB_OUTPUT"
+          echo "image=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ steps.choose.outputs.tag }}" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Implantar no EKS e validar pelo API Gateway
+    needs: image
+    runs-on: ubuntu-24.04
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'homolog' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Obter codigo
+        uses: actions/checkout@v6
+
+      - name: Assumir role da entrega por OIDC
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: app-deploy-${{ github.run_id }}
+
+      - name: Configurar kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.35.0
+
+      - name: Conectar ao cluster
+        run: |
+          aws eks update-kubeconfig --name "$CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig "$RUNNER_TEMP/kubeconfig" >/dev/null
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+
+      - name: Renderizar manifestos do ambiente
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          account_id="$(aws sts get-caller-identity --query Account --output text)"
+          runtime_role="arn:aws:iam::${account_id}:role/tc-oficina-${ENVIRONMENT}-app-runtime"
+          render="$RUNNER_TEMP/render"
+          mkdir -p "$render/overlay"
+          cp -R k8s "$render/k8s"
+          cat > "$render/overlay/kustomization.yaml" <<EOF
+          apiVersion: kustomize.config.k8s.io/v1beta1
+          kind: Kustomization
+          resources:
+            - ../k8s/overlays/${ENVIRONMENT}
+          images:
+            - name: ghcr.io/saranbruno/tech-challenge-oficina
+              newName: ${IMAGE%:*}
+              newTag: ${IMAGE##*:}
+          patches:
+            - target:
+                kind: ServiceAccount
+                name: oficina-api
+              patch: |-
+                - op: add
+                  path: /metadata/annotations
+                  value:
+                    eks.amazonaws.com/role-arn: ${runtime_role}
+          EOF
+          kubectl kustomize "$render/overlay" > "$RUNNER_TEMP/manifests.yaml"
+          python3 - "$RUNNER_TEMP/manifests.yaml" "$RUNNER_TEMP/config.yaml" "$RUNNER_TEMP/migrations.yaml" "$RUNNER_TEMP/api.yaml" <<'PY'
+          import sys
+          source, config, migrations, api = sys.argv[1:]
+          documents = [document for document in open(source).read().split('\n---\n') if document.strip()]
+          job = [document for document in documents if '\nkind: Job\n' in '\n' + document]
+          deployment = [document for document in documents if '\nkind: Deployment\n' in '\n' + document]
+          if len(job) != 1 or len(deployment) != 1:
+              raise SystemExit('Renderizacao deve conter um Job e um Deployment.')
+          open(migrations, 'w').write(job[0] + '\n')
+          open(api, 'w').write(deployment[0] + '\n')
+          open(config, 'w').write('\n---\n'.join(document for document in documents if document not in job + deployment) + '\n')
+          PY
+          grep -c "image: ${IMAGE}" "$RUNNER_TEMP/manifests.yaml"
+
+      - name: Aplicar configuracao e sincronizar segredos
+        run: |
+          kubectl apply -f "$RUNNER_TEMP/config.yaml"
+          kubectl -n "$ENVIRONMENT" wait --for=condition=Ready secretstore/aws-secrets-manager --timeout=180s
+          kubectl -n "$ENVIRONMENT" wait --for=condition=Ready externalsecret/oficina-secrets --timeout=300s
+
+      - name: Executar migrations
+        run: |
+          kubectl -n "$ENVIRONMENT" delete job oficina-migrations --ignore-not-found --wait=true
+          kubectl apply -f "$RUNNER_TEMP/migrations.yaml"
+          if ! kubectl -n "$ENVIRONMENT" wait --for=condition=complete job/oficina-migrations --timeout=600s; then
+            kubectl -n "$ENVIRONMENT" logs job/oficina-migrations --tail=100 || true
+            exit 1
+          fi
+          kubectl -n "$ENVIRONMENT" logs job/oficina-migrations --tail=50
+
+      - name: Atualizar a API
+        run: |
+          kubectl apply -f "$RUNNER_TEMP/api.yaml"
+          kubectl -n "$ENVIRONMENT" rollout status deployment/oficina-api --timeout=600s
+
+      - name: Aguardar alvos saudaveis no NLB
+        run: |
+          target_group_arn="$(aws elbv2 describe-target-groups --names "tc-oficina-${ENVIRONMENT}-app" --query 'TargetGroups[0].TargetGroupArn' --output text)"
+          for attempt in $(seq 1 60); do
+            healthy="$(aws elbv2 describe-target-health --target-group-arn "$target_group_arn" --query "length(TargetHealthDescriptions[?TargetHealth.State=='healthy'])" --output text)"
+            ready="$(kubectl -n "$ENVIRONMENT" get deployment oficina-api -o jsonpath='{.status.readyReplicas}')"
+            echo "tentativa $attempt: $healthy alvos saudaveis, ${ready:-0} pods prontos"
+            if [ "$healthy" -ge 1 ] && [ "$healthy" -ge "${ready:-1}" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          aws elbv2 describe-target-health --target-group-arn "$target_group_arn" --output table
+          exit 1
+
+      - name: Executar smoke tests pelo API Gateway
+        run: |
+          endpoint="$(aws apigatewayv2 get-apis --query "Items[?Name=='tc-oficina-${ENVIRONMENT}'].ApiEndpoint | [0]" --output text)"
+          if [ -z "$endpoint" ] || [ "$endpoint" = "None" ]; then
+            echo "HTTP API tc-oficina-${ENVIRONMENT} nao encontrado." >&2
+            exit 1
+          fi
+          admin_password="$(aws secretsmanager get-secret-value --secret-id "tc-oficina/${ENVIRONMENT}/app" --query SecretString --output text | python3 -c 'import json, sys; print(json.load(sys.stdin)["ADMIN_PASSWORD"])')"
+          echo "::add-mask::$admin_password"
+          check() {
+            status="$(curl --silent --show-error --output "$RUNNER_TEMP/body" --write-out '%{http_code}' --max-time 20 "$@")"
+            echo "$status"
+          }
+          for path in /up /docs /docs/openapi.yaml; do
+            status="$(check "$endpoint$path")"
+            echo "GET $path -> HTTP $status"
+            [ "$status" = "200" ] || exit 1
+          done
+          payload="$(ADMIN_PASSWORD="$admin_password" python3 -c 'import json, os; print(json.dumps({"email": "dev@email.com", "password": os.environ["ADMIN_PASSWORD"]}))')"
+          status="$(check -X POST -H 'Content-Type: application/json' -H 'Accept: application/json' --data "$payload" "$endpoint/api/admin/auth/login")"
+          echo "POST /api/admin/auth/login -> HTTP $status"
+          [ "$status" = "200" ] || exit 1
+          token="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["access_token"])' "$RUNNER_TEMP/body")"
+          echo "::add-mask::$token"
+          status="$(check -H "Authorization: Bearer $token" -H 'Accept: application/json' "$endpoint/api/admin/service-orders")"
+          echo "GET /api/admin/service-orders -> HTTP $status"
+          [ "$status" = "200" ] || exit 1
+          rm -f "$RUNNER_TEMP/body"
+          {
+            echo "### Smoke em ${ENVIRONMENT}"
+            echo
+            echo "- endpoint: $endpoint"
+            echo "- \`/up\`, \`/docs\`, \`/docs/openapi.yaml\`, login administrativo e listagem de OS: HTTP 200"
+            echo "- imagem: \`${{ needs.image.outputs.image }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Coletar evidencias
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          kubectl -n "$ENVIRONMENT" get deployments,pods,services,jobs,hpa,targetgroupbindings,externalsecrets,secretstores -o wide > "$RUNNER_TEMP/evidence/resources.txt" 2>&1 || true
+          kubectl -n "$ENVIRONMENT" describe hpa oficina-api > "$RUNNER_TEMP/evidence/hpa.txt" 2>&1 || true
+          kubectl -n "$ENVIRONMENT" get events --sort-by=.lastTimestamp > "$RUNNER_TEMP/evidence/events.txt" 2>&1 || true
+          kubectl -n "$ENVIRONMENT" logs deployment/oficina-api --tail=200 > "$RUNNER_TEMP/evidence/api.log" 2>&1 || true
+
+      - name: Publicar evidencias
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-${{ github.ref_name }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: warn

@@ -3,7 +3,7 @@ FROM composer:2.10.2 AS composer
 FROM php:8.5.8-cli
 
 LABEL org.opencontainers.image.title="Tech-Challenge-Oficina" \
-    org.opencontainers.image.description="API da oficina mecanica da Fase 2" \
+    org.opencontainers.image.description="API da oficina mecanica" \
     org.opencontainers.image.source="https://github.com/saranbruno/Tech-Challenge-Oficina" \
     org.opencontainers.image.licenses="MIT"
 
@@ -15,6 +15,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer /usr/bin/composer /usr/bin/composer
+
+ADD --chmod=0644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /etc/ssl/certs/rds-global-bundle.pem
 
 WORKDIR /var/www/html
 
