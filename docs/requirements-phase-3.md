@@ -78,11 +78,16 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 - F3-DOC-03 parcial: RFC-005 publicada (estratégia de autenticação).
 - F3-ENT-02 parcial: Dockerfile da Function com estágios de teste e de execução no runtime Lambda.
 
+## Situação após o Dia 8
+
+- F3-AUTH-01 e F3-INF-01 parciais: HTTP API `tc-oficina-homolog` aplicado pelo pipeline da `staging`, com VPC Link, NLB interno, target group `ip` da aplicação, rotas da aplicação, throttling no stage e limite reservado ao login administrativo (429 comprovado), e access logs JSON no CloudWatch. A AWS só cria o JWT Authorizer quando `<issuer>/.well-known/openid-configuration` responde; esse documento é publicado pela Function atrás do próprio HTTP API, no Dia 10. O authorizer e a rota `/api/client/{proxy+}` ficam desligados por variável até lá, e o Gateway responde 404 nessas rotas. Faltam o authorizer, as rotas da Function e o registro dos pods (Dias 9 e 10) e o ambiente de produção (aplicado pela `main`).
+- F3-DOC-04 concluído: ADR-001 (HPA e Cluster Autoscaler) e ADR-002 (padrão de comunicação).
+
 ## Autenticação e API Gateway
 
 | ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| F3-AUTH-01 | API Gateway controla e roteia o tráfego da aplicação e da Function. | K8S | Inexistente; acesso direto ao Service no Kind. | HTTP API por ambiente, VPC Link, NLB interno, throttling e access logs JSON. | Rotas e authorizer conferidos na AWS; chamadas pela URL pública do Gateway. | 8, 10 | Pendente |
+| F3-AUTH-01 | API Gateway controla e roteia o tráfego da aplicação e da Function. | K8S | Inexistente; acesso direto ao Service no Kind. | HTTP API por ambiente, VPC Link, NLB interno, throttling e access logs JSON. | Rotas e authorizer conferidos na AWS; chamadas pela URL pública do Gateway. | 8, 10 | Parcial |
 | F3-AUTH-02 | Rotas sensíveis protegidas com autenticação via CPF. | APP, K8S | Rotas do cliente usam documento e token de acompanhamento. | JWT Authorizer em `/api/client/*` e revalidação na aplicação; cliente só acessa as próprias OS. | 401 sem token no Gateway e na aplicação; 404 para OS de terceiros; sucesso com token válido. | 6, 8, 10 | Parcial |
 | F3-AUTH-03 | A Function valida o CPF do cliente. | LAMBDA | Inexistente. | Validação de dígitos verificadores de CPF e também de CNPJ, por decisão do usuário. | Testes unitários de válidos, inválidos e formatos. | 7 | Concluído |
 | F3-AUTH-04 | A Function consulta a existência e o status do cliente na base de dados. | LAMBDA, APP, DB | `customers` sem status. | Coluna `customers.status` (`active`/`inactive`); consulta somente leitura com role dedicada. | Teste de integração em PostgreSQL; cliente inativo e inexistente recebem a mesma resposta genérica. | 4, 5, 7, 10 | Parcial |
@@ -102,7 +107,7 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 
 | ID | Requisito e critério verificável | Repositório | Baseline | Implementação prevista | Evidência exigida | Dias | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| F3-INF-01 | API Gateway para controle e roteamento. | K8S | Inexistente. | AWS API Gateway HTTP API. | Ver F3-AUTH-01. | 8 | Pendente |
+| F3-INF-01 | API Gateway para controle e roteamento. | K8S | Inexistente. | AWS API Gateway HTTP API. | Ver F3-AUTH-01. | 8 | Parcial |
 | F3-INF-02 | Function Serverless para autenticação. | LAMBDA | Inexistente. | AWS Lambda Node.js 22 por ambiente, em subnets privadas. | Função publicada pelo pipeline e invocada pelo Gateway. | 7, 10 | Parcial |
 | F3-INF-03 | Banco de dados gerenciado. | DB | PostgreSQL em StatefulSet no Kind. | Amazon RDS for PostgreSQL privado e criptografado, com schemas por ambiente. | Instância ativa, sem acesso público, conectada pela aplicação e pela Function. | 4 | Parcial |
 | F3-INF-04 | Cluster Kubernetes com escalabilidade. | K8S, APP | HPA por CPU e memória no Kind. | Amazon EKS com node group, Cluster Autoscaler e HPA por CPU e memória. | Escala de pods e de nós observada sob carga. | 3, 9, 13 | Parcial |
@@ -139,7 +144,7 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 | F3-DOC-01 | Diagrama de Componentes com visão de nuvem, APIs, banco e monitoramento. | APP | Diagrama da Fase 2 com Kind. | `docs/fase-3/architecture.md` só com componentes implementados. | Diagrama revisado contra a infraestrutura ativa. | 14 | Pendente |
 | F3-DOC-02 | Diagrama de Sequência dos fluxos de autenticação e de abertura de OS. | APP | Inexistente. | `docs/fase-3/sequence-diagrams.md`. | Diagramas coerentes com o fluxo validado ponta a ponta. | 10, 14 | Pendente |
 | F3-DOC-03 | RFCs para decisões técnicas relevantes, incluindo nuvem, banco e estratégia de autenticação. | APP | Inexistente. | `docs/fase-3/rfcs/` com nuvem, infraestrutura compartilhada e custo, rede, banco e autenticação. | RFCs publicadas. | 2, 3, 4, 7 | Parcial |
-| F3-DOC-04 | ADRs para decisões arquiteturais permanentes, incluindo padrão de comunicação e uso de HPA. | APP | Inexistente. | `docs/fase-3/adrs/` com HPA e Cluster Autoscaler e padrão de comunicação. | ADRs publicadas. | 3, 8 | Parcial |
+| F3-DOC-04 | ADRs para decisões arquiteturais permanentes, incluindo padrão de comunicação e uso de HPA. | APP | Inexistente. | `docs/fase-3/adrs/` com HPA e Cluster Autoscaler e padrão de comunicação. | ADRs publicadas. | 3, 8 | Concluído |
 
 ## Entregáveis
 

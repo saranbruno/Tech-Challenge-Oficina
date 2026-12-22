@@ -1,6 +1,6 @@
 # Segurança — Fase 3
 
-Este documento descreve o modelo de autenticação e autorização da aplicação na Fase 3. Ele é atualizado a cada etapa. A Function de autenticação está implementada e testada no repositório `tech-challenge-oficina-lambda-auth` (Dia 7), ainda sem deploy na AWS (Dia 10); o JWT Authorizer do API Gateway é o Dia 8. A estratégia completa está na RFC-005.
+Este documento descreve o modelo de autenticação e autorização da aplicação na Fase 3. Ele é atualizado a cada etapa. A Function de autenticação está implementada e testada no repositório `tech-challenge-oficina-lambda-auth` (Dia 7), ainda sem deploy na AWS (Dia 10); o HTTP API de homologação foi criado no Dia 8, e o JWT Authorizer é ativado quando a Function publicar a descoberta OpenID no próprio HTTP API (Dia 10). A estratégia completa está na RFC-005 e a borda no ADR-002.
 
 ## Mecanismos por superfície
 
@@ -124,7 +124,8 @@ Teste cruzado em 2026-12-22: um token emitido pela Function local (emulador do r
 ## Limitações conhecidas
 
 - Não há revogação individual de token: um token continua válido até `exp` enquanto o cliente estiver ativo. O prazo padrão da Function é de 15 minutos (`JWT_TTL_SECONDS`).
-- A rota de autenticação e o throttling ficam no API Gateway (Dia 8).
+- O HTTP API limita o stage a rajada de 100 e 50 requisições por segundo e as rotas de autenticação a rajada de 10 e 5 por segundo (login administrativo desde o Dia 8; `POST /auth` da Function no Dia 10).
+- A AWS valida `<issuer>/.well-known/openid-configuration` ao criar o JWT Authorizer. Até a Function ser publicada atrás do HTTP API (Dia 10), o authorizer e a rota `/api/client/{proxy+}` ficam desligados no Gateway, que responde 404 nessas rotas; nenhuma rota do cliente fica exposta sem o authorizer.
 
 ## Evidências
 

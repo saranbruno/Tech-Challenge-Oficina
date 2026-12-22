@@ -1,0 +1,33 @@
+== HTTP API tc-oficina-homolog (2026-12-22, us-east-2)
+tc-oficina-homolog	HTTP
+== rotas (RouteKey, AuthorizationType)
+ANY /api/admin/{proxy+}	NONE
+ANY /api/webhooks/{proxy+}	NONE
+GET /docs	NONE
+GET /docs/openapi.yaml	NONE
+GET /up	NONE
+POST /api/admin/auth/login	NONE
+== authorizers
+0
+== stage $default: throttling
+True	100	50.0
+POST /API/ADMIN/AUTH/LOGIN	False	10	5.0
+== integracao
+HTTP_PROXY	VPC_LINK	ANY	1.0	29000
+== VPC Link
+tc-oficina-homolog	AVAILABLE	2
+== NLB e target group
+tc-oficina-homolog-nlb	internal	network	active
+TCP	80
+tc-oficina-homolog-app	ip	TCP	8000	HTTP	/up
+== chamadas pela URL publica (sem pods registrados ate o Dia 9)
+GET /up -> 503
+GET /docs -> 503
+GET /docs/openapi.yaml -> 503
+POST /api/admin/auth/login -> 503
+GET /api/webhooks/x -> 503
+GET /api/client/service-orders/1 -> 404
+GET /nao-existe -> 404
+== 40 requisicoes simultaneas em POST /api/admin/auth/login (rajada 10, 5/s)
+     13 429
+     27 503
