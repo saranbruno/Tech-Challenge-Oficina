@@ -46,7 +46,7 @@ jobs:
           fetch-depth: 2
 
       - name: Assumir role da entrega por OIDC
-        uses: aws-actions/configure-aws-credentials@v5
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -122,7 +122,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Assumir role da entrega por OIDC
-        uses: aws-actions/configure-aws-credentials@v5
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -142,6 +142,12 @@ jobs:
         env:
           IMAGE: ${{ needs.image.outputs.image }}
         run: |
+          endpoint="$(aws apigatewayv2 get-apis --query "Items[?Name=='tc-oficina-${ENVIRONMENT}'].ApiEndpoint | [0]" --output text)"
+          if [ -z "$endpoint" ] || [ "$endpoint" = "None" ]; then
+            echo "HTTP API tc-oficina-${ENVIRONMENT} nao encontrado." >&2
+            exit 1
+          fi
+          echo "API_ENDPOINT=$endpoint" >> "$GITHUB_ENV"
           account_id="$(aws sts get-caller-identity --query Account --output text)"
           runtime_role="arn:aws:iam::${account_id}:role/tc-oficina-${ENVIRONMENT}-app-runtime"
           render="$RUNNER_TEMP/render"
@@ -165,6 +171,27 @@ jobs:
                   path: /metadata/annotations
                   value:
                     eks.amazonaws.com/role-arn: ${runtime_role}
+            - target:
+                kind: ConfigMap
+                name: oficina-config
+              patch: |-
+                - op: add
+                  path: /data/APP_URL
+                  value: ${endpoint}
+                - op: add
+                  path: /data/CUSTOMER_JWT_ISSUER
+                  value: ${endpoint}
+                - op: add
+                  path: /data/CUSTOMER_JWT_JWKS_URL
+                  value: ${endpoint}/.well-known/jwks.json
+            - target:
+                kind: Deployment
+                name: oficina-api
+              patch: |-
+                - op: add
+                  path: /spec/template/metadata/annotations
+                  value:
+                    oficina/api-endpoint: ${endpoint}
           EOF
           kubectl kustomize "$render/overlay" > "$RUNNER_TEMP/manifests.yaml"
           python3 - "$RUNNER_TEMP/manifests.yaml" "$RUNNER_TEMP/config.yaml" "$RUNNER_TEMP/migrations.yaml" "$RUNNER_TEMP/api.yaml" <<'PY'
@@ -219,11 +246,7 @@ jobs:
 
       - name: Executar smoke tests pelo API Gateway
         run: |
-          endpoint="$(aws apigatewayv2 get-apis --query "Items[?Name=='tc-oficina-${ENVIRONMENT}'].ApiEndpoint | [0]" --output text)"
-          if [ -z "$endpoint" ] || [ "$endpoint" = "None" ]; then
-            echo "HTTP API tc-oficina-${ENVIRONMENT} nao encontrado." >&2
-            exit 1
-          fi
+          endpoint="$API_ENDPOINT"
           admin_password="$(aws secretsmanager get-secret-value --secret-id "tc-oficina/${ENVIRONMENT}/app" --query SecretString --output text | python3 -c 'import json, sys; print(json.load(sys.stdin)["ADMIN_PASSWORD"])')"
           echo "::add-mask::$admin_password"
           check() {

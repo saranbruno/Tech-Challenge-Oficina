@@ -18,3 +18,4 @@ data:
   NOTIFICATION_MAILER: log
   NOTIFICATION_SMS_DRIVER: log
   PHP_CLI_SERVER_WORKERS: "4"
+  CUSTOMER_JWT_AUDIENCE: tech-challenge-oficina-api
