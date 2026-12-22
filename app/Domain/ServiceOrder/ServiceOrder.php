@@ -26,16 +26,12 @@ final class ServiceOrder
         public private(set) ?DateTimeImmutable $finalizedAt = null,
         public private(set) ?DateTimeImmutable $deliveredAt = null,
         public private(set) ?DateTimeImmutable $cancelledAt = null,
-        public readonly ?string $trackingTokenHash = null,
-        public readonly ?string $trackingToken = null,
     ) {}
 
     public static function receive(
         int $customerId,
         int $vehicleId,
         DateTimeImmutable $receivedAt,
-        ?string $trackingTokenHash = null,
-        ?string $trackingToken = null,
     ): self {
         return new self(
             null,
@@ -43,8 +39,6 @@ final class ServiceOrder
             $vehicleId,
             ServiceOrderStatus::Received,
             $receivedAt,
-            trackingTokenHash: $trackingTokenHash,
-            trackingToken: $trackingToken,
         );
     }
 
@@ -62,8 +56,6 @@ final class ServiceOrder
         ?DateTimeImmutable $cancelledAt,
         array $services = [],
         array $inventoryItems = [],
-        ?string $trackingTokenHash = null,
-        ?string $trackingToken = null,
     ): self {
         $serviceOrder = new self(
             $id,
@@ -77,8 +69,6 @@ final class ServiceOrder
             $finalizedAt,
             $deliveredAt,
             $cancelledAt,
-            $trackingTokenHash,
-            $trackingToken,
         );
 
         foreach ($services as $service) {

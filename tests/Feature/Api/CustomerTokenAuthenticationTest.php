@@ -339,7 +339,6 @@ class CustomerTokenAuthenticationTest extends TestCase
             'status' => 'received',
             'received_at' => now(),
             'total_amount' => 0,
-            'tracking_token_hash' => hash('sha256', $plate),
             'created_at' => now(),
             'updated_at' => now(),
         ]);

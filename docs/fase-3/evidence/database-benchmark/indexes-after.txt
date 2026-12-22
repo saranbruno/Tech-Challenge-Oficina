@@ -25,7 +25,6 @@
  service_orders_delivered_at_index
  service_orders_operational_queue_index
  service_orders_pkey
- service_orders_tracking_token_hash_unique
  service_orders_vehicle_id_index
  services_pkey
  sessions_last_activity_index
@@ -39,5 +38,5 @@
  vehicles_customer_id_index
  vehicles_license_plate_unique
  vehicles_pkey
-(39 rows)
+(38 rows)
 

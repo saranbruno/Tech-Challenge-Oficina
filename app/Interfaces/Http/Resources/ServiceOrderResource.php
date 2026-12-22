@@ -21,7 +21,6 @@ class ServiceOrderResource extends JsonResource
             'finalized_at' => $this->resource->finalizedAt?->format(DATE_ATOM),
             'delivered_at' => $this->resource->deliveredAt?->format(DATE_ATOM),
             'cancelled_at' => $this->resource->cancelledAt?->format(DATE_ATOM),
-            'tracking_token' => $this->resource->trackingToken,
             'services' => array_map(fn ($service): array => [
                 'service_id' => $service->serviceId,
                 'quantity' => $service->quantity,

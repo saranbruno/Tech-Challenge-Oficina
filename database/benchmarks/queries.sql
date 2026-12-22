@@ -72,10 +72,9 @@ ROLLBACK;
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT status FROM customers WHERE document = '00000012345';
 
-\echo '== Q10 acompanhamento do cliente: documento e token'
-SELECT encode(sha256(convert_to('benchmark-42', 'UTF8')), 'hex') AS tracking_token_hash \gset
+\echo '== Q10 acompanhamento do cliente: OS pelo id e pelo cliente do JWT'
+SELECT customer_id AS tracked_customer_id FROM service_orders WHERE id = 42 \gset
 EXPLAIN (ANALYZE, BUFFERS)
-SELECT service_orders.* FROM service_orders
-INNER JOIN customers ON customers.id = service_orders.customer_id
-WHERE customers.document = '00000000042' AND service_orders.tracking_token_hash = :'tracking_token_hash'
+SELECT * FROM service_orders
+WHERE id = 42 AND customer_id = :tracked_customer_id
 LIMIT 1;

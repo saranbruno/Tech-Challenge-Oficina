@@ -367,7 +367,7 @@ As operacoes administrativas exigem o JWT administrativo. As operacoes do client
 - `POST /api/admin/service-orders/{serviceOrder}/cancel`
 - `POST /api/webhooks/service-orders/budget-decision`
 
-O cliente acompanha a OS em `GET /api/client/service-orders/{serviceOrder}` com o JWT do cliente. Uma OS de outro cliente e uma OS inexistente recebem a mesma resposta 404, e a resposta nao expoe identificadores do cliente ou veiculo. Na Fase 3 o token de acompanhamento das fases anteriores deixou de ser aceito nas rotas do cliente; a criacao administrativa ainda o devolve uma unica vez, e somente o hash e persistido.
+O cliente acompanha a OS em `GET /api/client/service-orders/{serviceOrder}` com o JWT do cliente. Uma OS de outro cliente e uma OS inexistente recebem a mesma resposta 404, e a resposta nao expoe identificadores do cliente ou veiculo. Na Fase 3 o token de acompanhamento das fases anteriores foi removido: a criacao administrativa nao o devolve mais, e o JWT do cliente e a unica credencial dessas rotas.
 
 A consulta dedicada de status administrativa exige o JWT administrativo e a do cliente exige o JWT do cliente. Ambas retornam somente `service_order_id`, `status`, `status_label` e `last_transition_at`; o detalhamento completo permanece em endpoint separado.
 

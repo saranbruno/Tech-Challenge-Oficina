@@ -71,7 +71,7 @@ As rotas do cliente recebem o id da OS no caminho e a consultam com `id` e `cust
 
 Uma OS de outro cliente e uma OS inexistente recebem a mesma resposta `404 not_found`. A aprovação aplica a mesma condição dentro da transação com bloqueio de linha, então uma tentativa sobre OS de terceiros não altera estado nem estoque. O titular considerado é o `customer_id` gravado na OS; se o veículo for transferido depois, as OS antigas continuam com o titular da época.
 
-O token de acompanhamento das Fases 1 e 2 deixou de ser aceito nas rotas do cliente. A coluna `tracking_token_hash` e a devolução do token na criação administrativa da OS permanecem até a decisão sobre a sua remoção.
+O token de acompanhamento das Fases 1 e 2 foi removido por decisão do usuário em 2026-12-22: a criação administrativa da OS não o gera nem o devolve, e a coluna `tracking_token_hash` foi apagada por migration. O JWT do cliente é a única credencial das rotas do cliente.
 
 ## Configuração
 
@@ -113,7 +113,6 @@ Nenhum token, documento ou chave é registrado:
 
 - Não há revogação individual de token: um token continua válido até `exp` enquanto o cliente estiver ativo. O prazo curto é definido na Function (Dia 7).
 - A rota de autenticação e o throttling ficam no API Gateway (Dia 8).
-- O token de acompanhamento ainda é gerado e devolvido na criação administrativa da OS, sem uso nas rotas do cliente.
 
 ## Evidências
 

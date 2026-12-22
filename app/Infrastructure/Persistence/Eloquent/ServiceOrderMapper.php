@@ -28,11 +28,10 @@ final class ServiceOrderMapper
             'finalized_at' => $serviceOrder->finalizedAt,
             'delivered_at' => $serviceOrder->deliveredAt,
             'cancelled_at' => $serviceOrder->cancelledAt,
-            'tracking_token_hash' => $serviceOrder->trackingTokenHash,
         ]);
     }
 
-    public function toDomain(ServiceOrderModel $model, ?string $trackingToken = null): ServiceOrder
+    public function toDomain(ServiceOrderModel $model): ServiceOrder
     {
         $services = ServiceOrderServiceModel::query()
             ->where('service_order_id', $model->getKey())
@@ -71,8 +70,6 @@ final class ServiceOrderMapper
             $model->cancelled_at,
             $services,
             $inventoryItems,
-            $model->tracking_token_hash,
-            $trackingToken,
         );
     }
 }

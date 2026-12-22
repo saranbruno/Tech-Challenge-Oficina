@@ -39,7 +39,7 @@ final readonly class EloquentServiceOrderRepository implements ServiceOrderRepos
                 ]);
             }
 
-            return $this->mapper->toDomain($model, $serviceOrder->trackingToken);
+            return $this->mapper->toDomain($model);
         });
     }
 

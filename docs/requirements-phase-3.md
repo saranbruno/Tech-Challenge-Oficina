@@ -67,6 +67,7 @@ Medida em 2026-12-14 sobre a `main` em `d24b44c`, com PostgreSQL 18.4 no Docker 
 - F3-AUTH-02 parcial: as rotas `/api/client/*` exigem o JWT RS256 do cliente na aplicação (middleware `AuthenticateCustomerToken`), resolvem o cliente pelo `sub`, exigem `status = active` e atuam somente sobre as OS do próprio cliente, com 404 idêntico para OS de terceiros e inexistentes. Os contratos passaram a `GET /api/client/service-orders/{serviceOrder}`, `GET .../{serviceOrder}/status` e `POST .../{serviceOrder}/approve`. Falta o JWT Authorizer do API Gateway (Dia 8) e a validação na AWS (Dia 10).
 - F3-AUTH-05 parcial: a aplicação valida assinatura RS256 pelo JWKS (`kid`), `iss`, `aud`, `exp`, `nbf` e `iat`, recusa `alg: none`, HS256 e chave desconhecida, mantém o JWKS em cache com renovação limitada para rotação e falha fechada com 503. A emissão pela Function é o Dia 7.
 - `docs/fase-3/security.md` publicado com o modelo de autenticação; OpenAPI com o esquema `customerJwt`.
+- Token de acompanhamento removido em 2026-12-22 por decisão do usuário (geração, campo `tracking_token` da criação administrativa e coluna `tracking_token_hash`, por migration).
 
 ## Autenticação e API Gateway
 

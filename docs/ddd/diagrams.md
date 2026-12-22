@@ -311,29 +311,38 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor Client as Cliente
+    participant Auth as AuthenticateCustomerToken
     participant HTTP as ClientServiceOrderController
     participant Track as TrackServiceOrder
     participant Approve as ApproveClientServiceOrderBudget
-    participant Repo as EloquentServiceOrderRepository
+    participant Query as EloquentServiceOrderQuery
+    participant Repo as EloquentServiceOrderApproval
     participant Order as ServiceOrder
     participant Stock as InventoryItem e stock_movements
 
-    Client->>HTTP: POST /api/client/service-orders/tracking
-    HTTP->>Track: execute(document, trackingToken)
-    Track->>Repo: findForClientOrFail(document, SHA-256 token)
-    alt combinação inválida
-        Repo-->>HTTP: não encontrado
-        HTTP-->>Client: 404 sem revelar qual dado falhou
-    else combinação válida
-        Repo-->>Track: ServiceOrder
-        Track-->>HTTP: dados públicos da OS
-        HTTP-->>Client: 200 sem IDs administrativos ou token
+    Client->>Auth: GET /api/client/service-orders/{id} com JWT do cliente
+    Auth->>Auth: validar JWT e exigir cliente ativo
+    alt token inválido ou cliente inexistente ou inativo
+        Auth-->>Client: 401 invalid_token
+    else cliente autenticado
+        Auth->>HTTP: customerId
+        HTTP->>Track: execute(customerId, id)
+        Track->>Query: findForCustomerOrFail(customerId, id)
+        alt OS inexistente ou de outro cliente
+            Query-->>HTTP: não encontrado
+            HTTP-->>Client: 404 idêntico nos dois casos
+        else OS do cliente
+            Query-->>Track: ServiceOrder
+            Track-->>HTTP: dados públicos da OS
+            HTTP-->>Client: 200 sem IDs administrativos
+        end
     end
 
-    Client->>HTTP: POST /api/client/service-orders/approve
-    HTTP->>Approve: execute(document, trackingToken)
-    Approve->>Repo: approveForClient(document, SHA-256 token, occurredAt)
-    Repo->>Repo: iniciar transação e bloquear OS
+    Client->>Auth: POST /api/client/service-orders/{id}/approve com JWT do cliente
+    Auth->>HTTP: customerId
+    HTTP->>Approve: execute(customerId, id, occurredAt)
+    Approve->>Repo: approveForCustomer(customerId, id, occurredAt)
+    Repo->>Repo: iniciar transação e bloquear a OS do cliente
     Repo->>Stock: bloquear itens em ordem determinística
     alt estoque insuficiente
         Repo->>Repo: rollback

@@ -24,8 +24,11 @@ artisan() {
 case "$stage" in
   before)
     psql_admin -qc "drop database if exists ${database}" -c "create database ${database}"
-    artisan migrate --force
-    artisan migrate:rollback --step=1 --force
+    migration_paths=()
+    for migration in database/migrations/*.php; do
+      [[ "$migration" == *_add_query_indexes.php ]] || migration_paths+=("--path=${migration}")
+    done
+    artisan migrate --force "${migration_paths[@]}"
     psql_benchmark -f - < database/benchmarks/seed-volume.sql | tee "$output_dir/seed.txt"
     ;;
   after)

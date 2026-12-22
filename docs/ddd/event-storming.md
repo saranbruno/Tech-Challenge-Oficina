@@ -65,7 +65,7 @@ flowchart TB
     Snapshot --> Persist["Política: persistir OS e composição em uma transação"]
     Persist --> Created["Evento: Ordem de Serviço recebida"]
     Created --> Budget["Evento: Orçamento calculado"]
-    Budget --> AdminRead["Read model: detalhe administrativo com composição, total e tracking token inicial"]
+    Budget --> AdminRead["Read model: detalhe administrativo com composição e total"]
 
     AdminRead --> StartCommand["Comando: Iniciar diagnóstico"]
     StartCommand --> StartPolicy{"Política: status é received?"}

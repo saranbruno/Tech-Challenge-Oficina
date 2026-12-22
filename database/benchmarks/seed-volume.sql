@@ -55,7 +55,7 @@ WITH orders AS (
 )
 INSERT INTO service_orders (
     customer_id, vehicle_id, status, received_at, diagnosis_started_at, awaiting_approval_at,
-    execution_started_at, finalized_at, delivered_at, cancelled_at, total_amount, tracking_token_hash,
+    execution_started_at, finalized_at, delivered_at, cancelled_at, total_amount,
     created_at, updated_at
 )
 SELECT ((vehicle_id - 1) % 20000) + 1,
@@ -69,7 +69,6 @@ SELECT ((vehicle_id - 1) % 20000) + 1,
        CASE WHEN status = 'delivered' THEN received_at + interval '3 days' END,
        CASE WHEN status = 'cancelled' THEN received_at + interval '2 hours' END,
        10000 + (i % 90) * 1000,
-       encode(sha256(convert_to('benchmark-' || i, 'UTF8')), 'hex'),
        received_at,
        received_at
 FROM orders;

@@ -1730,7 +1730,6 @@ components:
         - finalized_at
         - delivered_at
         - cancelled_at
-        - tracking_token
         - services
         - inventory_items
         - total_amount
@@ -1785,11 +1784,6 @@ components:
             - string
             - 'null'
           format: date-time
-        tracking_token:
-          type:
-            - string
-            - 'null'
-          description: Retornado somente na criacao administrativa. Desde a Fase 3 as rotas do cliente usam o JWT do cliente e nao aceitam este token.
         services:
           type: array
           items:

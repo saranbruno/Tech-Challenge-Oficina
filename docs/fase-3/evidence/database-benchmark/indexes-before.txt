@@ -20,7 +20,6 @@
  service_order_services_pkey
  service_order_services_service_order_id_service_id_unique
  service_orders_pkey
- service_orders_tracking_token_hash_unique
  services_pkey
  sessions_last_activity_index
  sessions_pkey
@@ -31,5 +30,5 @@
  users_pkey
  vehicles_license_plate_unique
  vehicles_pkey
-(31 rows)
+(30 rows)
 

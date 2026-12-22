@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Infrastructure\Persistence\Eloquent\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class ServiceOrderCreationTest extends TestCase
@@ -40,9 +41,11 @@ class ServiceOrderCreationTest extends TestCase
             ->assertJsonPath('data.services.0.subtotal', 30000)
             ->assertJsonPath('data.inventory_items.0.type', 'part')
             ->assertJsonPath('data.inventory_items.1.subtotal', 12000)
-            ->assertJsonPath('data.total_amount', 44500);
+            ->assertJsonPath('data.total_amount', 44500)
+            ->assertJsonMissingPath('data.tracking_token');
 
         $orderId = $response->json('data.id');
+        $this->assertFalse(Schema::hasColumn('service_orders', 'tracking_token_hash'));
         $this->assertDatabaseHas('service_orders', [
             'id' => $orderId,
             'total_amount' => 44500,

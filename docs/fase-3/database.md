@@ -98,7 +98,6 @@ erDiagram
         timestamp delivered_at
         timestamp cancelled_at
         bigint total_amount "centavos"
-        char tracking_token_hash UK "SHA-256"
         timestamp created_at
         timestamp updated_at
     }
@@ -157,7 +156,9 @@ O vínculo entre o veículo da OS e o cliente da OS é validado pela Aplicação
 
 ## Decisões de consistência
 
-Regras existentes desde as Fases 1 e 2 e preservadas: status da OS e tipos de item e movimentação por check constraint; valores monetários e quantidades não negativos; saldo de estoque `quantity_after = quantity_before + quantity_change`; telefone em E.164; placa no formato antigo ou Mercosul; ano do veículo entre 1886 e 9999; unicidade de documento, placa, e-mail do administrador e hash do token de acompanhamento.
+Regras existentes desde as Fases 1 e 2 e preservadas: status da OS e tipos de item e movimentação por check constraint; valores monetários e quantidades não negativos; saldo de estoque `quantity_after = quantity_before + quantity_change`; telefone em E.164; placa no formato antigo ou Mercosul; ano do veículo entre 1886 e 9999; unicidade de documento, placa e e-mail do administrador.
+
+A coluna `service_orders.tracking_token_hash` e sua unicidade foram removidas pela migration `2026_12_22_000000_drop_tracking_token_hash_from_service_orders`: desde o Dia 6 o cliente acompanha a OS pelo JWT, e o token de acompanhamento deixou de ter uso. O `down` recria a coluna anulável, sem os hashes antigos.
 
 Ajustes da auditoria da Fase 3 (migrations de 2026-12-18):
 
@@ -179,23 +180,23 @@ Limitação conhecida: o CNPJ alfanumérico não é aceito pelo objeto de valor 
 
 - Volume reproduzível gerado por `database/benchmarks/seed-volume.sql`, sem números aleatórios: 20.000 clientes (5% inativos), 25.000 veículos, 40 serviços, 200 itens, 200.000 OS distribuídas em um ano (90% entregues, 6% canceladas, 2% finalizadas e 2% operacionais, 4.000 na fila), 266.666 serviços em OS e 100.000 movimentações de estoque.
 - Consultas em `database/benchmarks/queries.sql`, reproduzindo o SQL gerado pelos repositórios Eloquent; cada consulta é executada uma vez para aquecer o cache e depois medida com `EXPLAIN (ANALYZE, BUFFERS)`. As exclusões rodam dentro de transações desfeitas com `ROLLBACK`.
-- Execução por `scripts/database-benchmark.sh before` (todas as migrations, exceto a de índices) e `scripts/database-benchmark.sh after` (aplica a migration de índices e roda `ANALYZE`), em PostgreSQL 18.4 do Docker Compose, em 2026-12-18. A saída completa está em `docs/fase-3/evidence/database-benchmark/`.
+- Execução por `scripts/database-benchmark.sh before` (todas as migrations, exceto a de índices) e `scripts/database-benchmark.sh after` (aplica a migration de índices e roda `ANALYZE`), em PostgreSQL 18.4 do Docker Compose, em 2026-12-18, repetida em 2026-12-22 depois da remoção do token de acompanhamento. O `before` aplica todas as migrations exceto a de índices, selecionadas por `--path`. A saída completa está em `docs/fase-3/evidence/database-benchmark/`.
 - Os tempos são de uma execução num notebook com Docker no WSL2 e servem para comparar planos, não para prever a latência no RDS.
 
 ### Resultados
 
 | Consulta | Uso na aplicação | Antes | Depois | Plano depois |
 | --- | --- | --- | --- | --- |
-| Q1 | Contagem da fila operacional (paginação) | 21,8 ms, seq scan paralelo | 4,7 ms | Bitmap scan em `service_orders_operational_queue_index` |
-| Q2 | Primeira página da fila operacional | 22,8 ms, seq scan paralelo e top-N | 7,0 ms | Bitmap scan no índice parcial e top-N sobre 4.000 linhas |
-| Q3 | Tempo médio de execução no período | 27,5 ms, seq scan paralelo | 11,4 ms | Bitmap scan em `service_orders_delivered_at_index` |
-| Q4 | Tempo médio no período filtrado por serviço | 33,6 ms, dois seq scans | 10,6 ms | Índice parcial de entrega e `service_order_services_service_id_index` |
-| Q5 | Histórico de estoque de um item | 0,44 ms, varredura reversa da chave primária | 0,05 ms | Varredura reversa em `stock_movements_inventory_item_id_id_index` |
-| Q6 | Exclusão de cliente (checagem das FKs) | 18,8 ms, gatilhos de FK com seq scan | 1,2 ms | `vehicles_customer_id_index` e `service_orders_customer_id_index` |
-| Q7 | Exclusão de veículo (checagem da FK) | 17,2 ms | 0,24 ms | `service_orders_vehicle_id_index` |
-| Q8 | Exclusão de serviço (checagem da FK) | 13,4 ms | 0,21 ms | `service_order_services_service_id_index` |
-| Q9 | Function: status do cliente pelo documento | 0,05 ms | 0,07 ms | Já atendida por `customers_document_unique`; nenhum índice novo |
-| Q10 | Acompanhamento por documento e token (contrato das Fases 1 e 2, medido no Dia 5) | 0,08 ms | 0,09 ms | Já atendida pelas unicidades de documento e de `tracking_token_hash`; desde o Dia 6 o acompanhamento busca a OS pela chave primária e confere o `customer_id` do JWT |
+| Q1 | Contagem da fila operacional (paginação) | 20,1 ms, seq scan paralelo | 0,53 ms | Index only scan em `service_orders_operational_queue_index` |
+| Q2 | Primeira página da fila operacional | 18,2 ms, seq scan paralelo e top-N | 5,2 ms | Bitmap scan no índice parcial e top-N sobre 4.000 linhas |
+| Q3 | Tempo médio de execução no período | 22,7 ms, seq scan paralelo | 9,2 ms | Bitmap scan em `service_orders_delivered_at_index` |
+| Q4 | Tempo médio no período filtrado por serviço | 24,0 ms, dois seq scans | 9,6 ms | Índice parcial de entrega e `service_order_services_service_id_index` |
+| Q5 | Histórico de estoque de um item | 0,35 ms, varredura reversa da chave primária | 0,04 ms | Varredura reversa em `stock_movements_inventory_item_id_id_index` |
+| Q6 | Exclusão de cliente (checagem das FKs) | 15,0 ms, gatilhos de FK com seq scan | 1,1 ms | `vehicles_customer_id_index` e `service_orders_customer_id_index` |
+| Q7 | Exclusão de veículo (checagem da FK) | 13,3 ms | 0,31 ms | `service_orders_vehicle_id_index` |
+| Q8 | Exclusão de serviço (checagem da FK) | 12,8 ms | 0,28 ms | `service_order_services_service_id_index` |
+| Q9 | Function: status do cliente pelo documento | 0,04 ms | 0,05 ms | Já atendida por `customers_document_unique`; nenhum índice novo |
+| Q10 | Acompanhamento pelo cliente: OS pela chave primária e pelo `customer_id` do JWT | 0,04 ms | 0,04 ms | Já atendida por `service_orders_pkey`; nenhum índice novo. Até 2026-12-21 media a busca por documento e token de acompanhamento, removida |
 
 ### Índices criados
 
@@ -209,8 +210,6 @@ Limitação conhecida: o CNPJ alfanumérico não é aceito pelo objeto de valor 
 | `service_order_inventory_items_inventory_item_id_index` | `(inventory_item_id)` | Checagem da FK na exclusão de item de estoque. |
 
 Os índices custam escrita adicional em cada inserção de OS e de movimentação, aceitável no volume de uma oficina.
-
-Observação do diagnóstico: o hash do token é `char(64)`. Uma comparação com uma expressão do tipo `text` (por exemplo `encode(...)` no próprio SQL) força o cast da coluna e descarta o índice único (188 ms na primeira medição). A aplicação envia o hash como parâmetro, que o PostgreSQL resolve para o tipo da coluna, e usa o índice; a consulta de medição passou a usar um literal, como a aplicação.
 
 ## Reprodução
 
